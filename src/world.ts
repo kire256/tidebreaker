@@ -16,8 +16,8 @@ export interface Island {
   port?: THREE.Vector2;
 }
 
-export const WORLD_HALF = 1800;
-export const PLAY_HALF = 1720;
+export const WORLD_HALF = 2700;
+export const PLAY_HALF = WORLD_HALF;
 /** the map is a torus: flying off one edge brings you out on the opposite edge */
 export const WRAP = WORLD_HALF * 2;
 export function wrapCoord(v: number) { return ((((v + WORLD_HALF) % WRAP) + WRAP) % WRAP) - WORLD_HALF; }
@@ -26,25 +26,34 @@ export function wrapDelta(a: number, b: number) { let d = b - a; if (d > WORLD_H
 export function wrapAngleTo(fx: number, fz: number, tx: number, tz: number) { return Math.atan2(wrapDelta(fx, tx), wrapDelta(fz, tz)); }
 export function wrapDist(ax: number, az: number, bx: number, bz: number) { return Math.hypot(wrapDelta(ax, bx), wrapDelta(az, bz)); }
 export const ALT = 30;            // fixed flight altitude of the gunship
-export const CARRIER_POS = new THREE.Vector3(0, 0, 1380);
+/** the carrier steams north up a clear lane at x = LANE_X; this vector is updated live */
+export const LANE_X = 0;
+export const CARRIER_START_Z = 2100;
+export const CARRIER_SPEED = 7;
+export const CARRIER_POS = new THREE.Vector3(LANE_X, 0, CARRIER_START_Z);
 export const DECK_Y = 12;
 
-// Original map: the "Cinder Reach" archipelago.
+// Original map: the "Cinder Reach" archipelago, split by a deep north-south channel (the carrier lane).
 export const ISLANDS: Island[] = [
-  { name: 'Ashgrove', x: -720, z: 640, r: 250, plateau: 7, seed: 1.3, peaks: [{ x: -820, z: 560, r: 110, h: 26 }], factory: true, village: true },
-  { name: 'Kiln Isle', x: 650, z: 520, r: 215, plateau: 6, seed: 2.7, peaks: [{ x: 720, z: 460, r: 95, h: 32 }], factory: true },
-  { name: 'Saltmarrow', x: -1060, z: -150, r: 290, plateau: 8, seed: 4.1, peaks: [{ x: -1160, z: -250, r: 130, h: 34 }], factory: true, village: true },
-  { name: "Magnate's Anvil", x: 0, z: -280, r: 360, plateau: 9, seed: 0.6, peaks: [{ x: -120, z: -440, r: 170, h: 58 }, { x: 160, z: -400, r: 110, h: 36 }], factory: true, shipyard: true },
-  { name: 'Gullrest', x: 990, z: -330, r: 265, plateau: 6, seed: 3.3, peaks: [{ x: 1110, z: -440, r: 80, h: 18 }], factory: true, airfield: true },
-  { name: 'Cobalt Key', x: -480, z: -1000, r: 240, plateau: 7, seed: 5.2, peaks: [{ x: -560, z: -1080, r: 100, h: 28 }], factory: true },
-  { name: 'Tern Rock', x: 720, z: -1080, r: 195, plateau: 6, seed: 6.6, peaks: [{ x: 770, z: -1150, r: 80, h: 26 }], village: true, radar: true, lighthouse: true },
-  { name: 'Palm Cay', x: -300, z: 300, r: 75, plateau: 3, seed: 7.1, peaks: [] },
-  { name: 'Little Moss', x: 320, z: 930, r: 70, plateau: 3, seed: 8.4, peaks: [] },
-  { name: 'Weir Holm', x: -1330, z: 680, r: 100, plateau: 4, seed: 9.9, peaks: [{ x: -1330, z: 700, r: 50, h: 12 }], village: true },
-  { name: 'Brightwater', x: 1360, z: 380, r: 120, plateau: 4, seed: 10.7, peaks: [], village: true, lighthouse: true },
-  { name: 'Skerry', x: 1320, z: -1180, r: 80, plateau: 3, seed: 11.2, peaks: [] },
-  { name: 'Heron Bank', x: -1350, z: -920, r: 95, plateau: 4, seed: 12.5, peaks: [] },
-  { name: 'Lowtide', x: 90, z: -1320, r: 115, plateau: 4, seed: 13.8, peaks: [], village: true },
+  { name: 'Ashgrove', x: -1100, z: 1000, r: 270, plateau: 7, seed: 1.3, peaks: [{ x: -1210, z: 920, r: 115, h: 26 }], factory: true, village: true },
+  { name: 'Kiln Isle', x: 1050, z: 800, r: 240, plateau: 6, seed: 2.7, peaks: [{ x: 1130, z: 740, r: 100, h: 32 }], factory: true },
+  { name: 'Saltmarrow', x: -1700, z: -250, r: 310, plateau: 8, seed: 4.1, peaks: [{ x: -1810, z: -350, r: 135, h: 34 }], factory: true, village: true },
+  { name: "Magnate's Anvil", x: -820, z: -700, r: 380, plateau: 9, seed: 0.6, peaks: [{ x: -960, z: -860, r: 170, h: 58 }, { x: -700, z: -830, r: 110, h: 36 }], factory: true, shipyard: true },
+  { name: 'Gullrest', x: 1500, z: -500, r: 280, plateau: 6, seed: 3.3, peaks: [{ x: 1630, z: -610, r: 80, h: 18 }], factory: true, airfield: true },
+  { name: 'Cobalt Key', x: -900, z: -1750, r: 250, plateau: 7, seed: 5.2, peaks: [{ x: -980, z: -1830, r: 100, h: 28 }], factory: true },
+  { name: 'Tern Rock', x: 1100, z: -1700, r: 200, plateau: 6, seed: 6.6, peaks: [{ x: 1150, z: -1770, r: 80, h: 26 }], village: true, radar: true, lighthouse: true },
+  { name: 'Palm Cay', x: -520, z: 350, r: 80, plateau: 3, seed: 7.1, peaks: [] },
+  { name: 'Little Moss', x: 560, z: 1650, r: 75, plateau: 3, seed: 8.4, peaks: [] },
+  { name: 'Weir Holm', x: -2050, z: 1100, r: 105, plateau: 4, seed: 9.9, peaks: [{ x: -2050, z: 1120, r: 50, h: 12 }], village: true },
+  { name: 'Brightwater', x: 2050, z: 450, r: 125, plateau: 4, seed: 10.7, peaks: [], village: true, lighthouse: true },
+  { name: 'Skerry', x: 2000, z: -1850, r: 80, plateau: 3, seed: 11.2, peaks: [] },
+  { name: 'Heron Bank', x: -2050, z: -1450, r: 95, plateau: 4, seed: 12.5, peaks: [] },
+  { name: 'Lowtide', x: 560, z: -2150, r: 120, plateau: 4, seed: 13.8, peaks: [], village: true },
+  { name: 'Saltspit', x: -560, z: 2150, r: 95, plateau: 4, seed: 14.2, peaks: [], village: true, lighthouse: true },
+  { name: 'Gannet Isle', x: 1850, z: 1950, r: 115, plateau: 4, seed: 15.6, peaks: [{ x: 1880, z: 1980, r: 50, h: 14 }], village: true },
+  { name: 'Driftwood', x: -1850, z: 2000, r: 100, plateau: 3, seed: 16.9, peaks: [] },
+  { name: 'Elder Isle', x: 2200, z: -1000, r: 100, plateau: 4, seed: 17.3, peaks: [] },
+  { name: 'Moth Rock', x: 600, z: 100, r: 70, plateau: 3, seed: 18.8, peaks: [] },
 ];
 
 function islandHeight(isl: Island, x: number, z: number): number {
@@ -107,7 +116,7 @@ export function coastPoint(isl: Island, dirX: number, dirZ: number, depth = -7, 
 // Terrain + water meshes
 
 export function buildTerrain(): THREE.Mesh {
-  const size = WORLD_HALF * 2, seg = 260;
+  const size = WORLD_HALF * 2, seg = 380;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -142,7 +151,7 @@ export class Water {
   mesh: THREE.Mesh;
   uniforms = { uTime: { value: 0 } };
   constructor() {
-    const geo = new THREE.PlaneGeometry(9000, 9000, 180, 180);
+    const geo = new THREE.PlaneGeometry(13000, 13000, 220, 220);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshPhongMaterial({
       color: 0x1d7fa6, transparent: true, opacity: 0.8, flatShading: true,

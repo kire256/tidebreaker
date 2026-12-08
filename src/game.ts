@@ -5,7 +5,7 @@ import { HUD } from './hud';
 import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
-import { Player, PAD } from './player';
+import { Player, padPos } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty } from './sim';
 import {
@@ -190,7 +190,9 @@ export class Game {
     this.respawnT = -1;
     this.env.time = 0.36;
     this.env.frozen = false;
-    this.camTarget.set(PAD.x, 0, PAD.y);
+    const pad = padPos();
+    this.camTarget.set(pad.x, 0, pad.y);
+    this.camPos.set(pad.x, 215, pad.y + 140);
   }
 
   add(e: Entity) { this.entities.push(e); this.scene.add(e.obj); }
@@ -679,7 +681,7 @@ export class Game {
   }
 
   private introShots = [
-    { from: [-1400, 420, 1400], to: [-200, 260, 400], look: [0, 0, -100], text: 'The Cinder Reach. Fourteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night.' },
+    { from: [-2000, 520, 1900], to: [-400, 320, 500], look: [-200, 0, -300], text: 'The Cinder Reach. Fourteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night.' },
     { from: [260, 140, 520], to: [140, 110, 300], look: [0, 10, 220], text: 'At the Anvil drydock, the Combine is assembling the Leviathan: a dreadnought built to break our blockade.' },
     { from: [500, 160, 700], to: [-500, 160, 700], look: [0, 0, 400], text: 'Six foundries feed it. Their convoys trade steel between the islands. Every ship you sink slows them down.' },
     { from: [220, 90, 1650], to: [120, 70, 1450], look: [0, 14, 1360], text: 'You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting.' },
@@ -691,12 +693,14 @@ export class Game {
     const idx = Math.floor(c.t / shotLen);
     if (this.input.hit('Space', 'Enter', 'Escape') || idx >= this.introShots.length) { this.startPlaying(); return; }
     const shot = this.introShots[idx];
-    if (shot.look[2] === 220) shot.look = [this.shipyard.x, 10, this.shipyard.z];
     if (idx !== c.phase) {
       c.phase = idx;
       this.comms.stopAll();
       this.comms.say('narrator', shot.text, 2);
-      if (idx === 2) { const f = this.factories[1]; shot.look = [f.x, 0, f.z]; shot.from = [f.x + 260, 170, f.z + 260]; shot.to = [f.x - 200, 150, f.z + 220]; }
+      const sy = this.shipyard, f = this.factories[1], cz = CARRIER_POS.z, cx = CARRIER_POS.x;
+      if (idx === 1) { shot.look = [sy.x, 10, sy.z]; shot.from = [sy.x + 260, 140, sy.z + 320]; shot.to = [sy.x + 140, 110, sy.z + 110]; }
+      if (idx === 2) { shot.look = [f.x, 0, f.z]; shot.from = [f.x + 260, 170, f.z + 260]; shot.to = [f.x - 200, 150, f.z + 220]; }
+      if (idx === 3) { shot.look = [cx, 14, cz - 70]; shot.from = [cx + 220, 90, cz + 250]; shot.to = [cx + 120, 70, cz + 40]; }
     }
     const s = (c.t - idx * shotLen) / shotLen;
     const e = s * s * (3 - 2 * s);
@@ -720,7 +724,7 @@ export class Game {
         this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
         this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
         this.env.frozen = true;
-        p.autoTarget = PAD.clone();
+        p.autoTarget = padPos();
         if (p.state === 'dead' || p.state === 'crashing') { p.respawn(); c.landedAt = c.t; }
         else if (p.state === 'landed') c.landedAt = c.t;
         else p.state = 'auto';
@@ -728,6 +732,7 @@ export class Game {
       }
       return;
     }
+    p.autoTarget = padPos();
     // dusk falls over the bay
     this.env.time = lerp(this.env.time, 0.8, 1 - Math.exp(-dt * 0.35));
     // phase 1: remaining Combine units surrender / scuttle one by one
@@ -759,7 +764,7 @@ export class Game {
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         const b = new FishingBoat(this, CARRIER_POS.x + Math.cos(a) * 160, CARRIER_POS.z + Math.sin(a) * 200);
-        b.ax = CARRIER_POS.x; b.az = CARRIER_POS.z; b.r = rand(110, 170); b.ang = a; b.speedA = 0.1;
+        b.ax = CARRIER_POS.x; b.az = CARRIER_POS.z; b.r = rand(110, 170); b.ang = a; b.speedA = 0.1; b.follow = true;
         this.add(b);
       }
     }

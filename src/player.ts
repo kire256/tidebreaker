@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Input } from './input';
 import { makeGunship } from './models';
-import { ALT, CARRIER_POS, DECK_Y, heightAt, wrapCoord } from './world';
+import { ALT, CARRIER_POS, DECK_Y, heightAt, wrapCoord, wrapDelta, wrapDist, wrapAngleTo } from './world';
 import { clamp, lerp, rand, turnToward, wrapAngle, angleTo, dist } from './util';
 
 export type PlayerState = 'flying' | 'landing' | 'landed' | 'crashing' | 'dead' | 'auto';
 
-export const PAD = new THREE.Vector2(CARRIER_POS.x, CARRIER_POS.z - 20);
+/** landing pad position; follows the moving carrier */
+export const padPos = () => new THREE.Vector2(CARRIER_POS.x, wrapCoord(CARRIER_POS.z - 20));
 
 export class Player {
   obj: THREE.Group;
-  x = PAD.x; z = PAD.y; vx = 0; vz = 0;
+  x = CARRIER_POS.x; z = CARRIER_POS.z - 20; vx = 0; vz = 0;
   heading = Math.PI;
   alt = DECK_Y + 3;
   hp = 100; maxHp = 100;
@@ -37,10 +38,11 @@ export class Player {
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get targetable() { return (this.state === 'flying' || this.state === 'auto') && this.invuln <= 0 && this.g.state === 'playing'; }
-  get onDeck() { return Math.abs(this.x - CARRIER_POS.x) < 28 && Math.abs(this.z - CARRIER_POS.z) < 98; }
+  get onDeck() { return Math.abs(wrapDelta(CARRIER_POS.x, this.x)) < 28 && Math.abs(wrapDelta(CARRIER_POS.z, this.z)) < 98; }
 
   respawn() {
-    this.x = PAD.x; this.z = PAD.y; this.vx = this.vz = 0;
+    const pad = padPos();
+    this.x = pad.x; this.z = pad.y; this.vx = this.vz = 0;
     this.heading = Math.PI;
     this.alt = DECK_Y + 3;
     this.hp = this.maxHp;
@@ -87,22 +89,28 @@ export class Player {
       }
     } else if (this.state === 'auto' && this.autoTarget) {
       const t = this.autoTarget;
-      const d = dist(this.x, this.z, t.x, t.y);
-      const target = angleTo(this.x, this.z, t.x, t.y);
+      const d = wrapDist(this.x, this.z, t.x, t.y);
+      const target = wrapAngleTo(this.x, this.z, t.x, t.y);
       this.heading = turnToward(this.heading, d < 8 ? Math.PI : target, dt * 1.8);
       const want = clamp(d * 0.6, 0, 60);
       const fx = Math.sin(target), fz = Math.cos(target);
       this.vx = lerp(this.vx, fx * want, dt * 1.5); this.vz = lerp(this.vz, fz * want, dt * 1.5);
       thrust = want / 60;
-      if (d < 3 && this.speed < 4) { this.state = 'landing'; }
+      if (d < 4 && this.speed < 12) { this.state = 'landing'; }
     }
 
     // drag + speed cap
     const drag = this.state === 'landed' ? 6 : 1.15;
     this.vx *= Math.max(0, 1 - drag * dt); this.vz *= Math.max(0, 1 - drag * dt);
-    const sp = this.speed, max = 96;
+    const sp = this.speed, max = 110;
     if (sp > max) { this.vx *= max / sp; this.vz *= max / sp; }
 
+    // ride along with the moving carrier while on (or settling onto) the deck
+    if (this.state === 'landed' || this.state === 'landing') {
+      const nz = wrapCoord(this.z + g.carrier.dz);
+      if (Math.abs(nz - (this.z + g.carrier.dz)) > 1) g.onPlayerWrap(0, nz - (this.z + g.carrier.dz));
+      this.z = nz;
+    }
     if (this.state === 'landed') {
       this.vx = this.vz = 0;
       if (inp && g.state === 'playing' && (Math.abs(thrust) > 0.2 || (g.settings.controls === 'direct' && Math.hypot(inp.moveX, inp.moveZ) > 0.2))) {

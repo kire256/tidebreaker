@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
-import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord } from './world';
+import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord, wrapDelta, LANE_X, CARRIER_START_Z, CARRIER_SPEED } from './world';
 import { angleTo, clamp, dist, rand, turnToward, wrapAngle, lerp, pick } from './util';
 
 export type Side = 'enemy' | 'friend' | 'civil';
@@ -62,6 +62,7 @@ export class Carrier extends Entity {
   crew: THREE.Object3D[] = [];
   ciwsCd = 0;
   sinkT = 0;
+  dz = 0;
   constructor(g: Game) {
     super(g);
     this.team = 'friend';
@@ -72,6 +73,7 @@ export class Carrier extends Entity {
     this.hp = this.maxHp = 100;
     this.radius = 30;
     this.structure = true;
+    CARRIER_POS.set(LANE_X, 0, CARRIER_START_Z);
     this.place(CARRIER_POS.x, CARRIER_POS.z, 0);
     for (let i = 0; i < 10; i++) {
       const p = M.makePerson(pick([0xf1c40f, 0x2e86c1, 0xc0392b, 0x27ae60, 0xecf0f1]));
@@ -83,10 +85,21 @@ export class Carrier extends Entity {
   }
   /** carrier is long: test against its centre line */
   hitTest(x: number, z: number, r: number) {
-    return Math.abs(x - this.x) < 30 + r && Math.abs(z - this.z) < 105 + r;
+    return Math.abs(wrapDelta(this.x, x)) < 30 + r && Math.abs(wrapDelta(this.z, z)) < 105 + r;
   }
   update(dt: number) {
     const ud = this.obj.userData;
+    // steam north up the lane, wrapping around the map
+    const st = this.g.state;
+    const moving = this.alive && this.sinkT === 0 && (st === 'playing' || st === 'intro' || st === 'victory');
+    this.dz = moving ? -CARRIER_SPEED * dt : 0;
+    if (moving) {
+      this.z = wrapCoord(this.z + this.dz);
+      CARRIER_POS.set(this.x, 0, this.z);
+      this.sync();
+      if (Math.random() < dt * 10) this.g.particles.wake(this.x + (Math.random() - 0.5) * 50, this.z + 105, 4);
+      if (Math.random() < dt * 6) this.g.particles.wake(this.x + (Math.random() - 0.5) * 20, this.z - 110, 3);
+    }
     ud.radar.rotation.y += dt * 1.5;
     // gentle bobbing
     this.obj.position.y = Math.sin(this.g.time * 0.6) * 0.4 - this.sinkT * 6;
@@ -117,7 +130,7 @@ export class Carrier extends Entity {
     if (this.ciwsCd <= 0) {
       let best: Entity | null = null, bd = 280;
       for (const e of this.g.entities) if (e.alive && e.air && e.team === 'enemy') {
-        const d = e.distTo(this.x, this.z);
+        const d = wrapDist(e.x, e.z, this.x, this.z);
         if (d < bd) { bd = d; best = e; }
       }
       if (best) {
@@ -489,8 +502,8 @@ export class Jet extends Entity {
       if (wrapDist(this.x, this.z, this.home.x, this.home.y) < 40) { this.remove = true; return; }
     }
     // keep away from the carrier's guns
-    const dc = this.distTo(CARRIER_POS.x, CARRIER_POS.z);
-    if (dc < 360) target = angleTo(CARRIER_POS.x, CARRIER_POS.z, this.x, this.z);
+    const dc = wrapDist(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z);
+    if (dc < 360) target = wrapAngleTo(CARRIER_POS.x, CARRIER_POS.z, this.x, this.z);
     const before = this.heading;
     if (d > 70 || this.leaving) this.heading = turnToward(this.heading, target, dt * 1.5);
     this.bank = lerp(this.bank, clamp(wrapAngle(this.heading - before) / dt * -0.5, -1, 1), dt * 4);
@@ -534,14 +547,14 @@ export class Bomber extends Entity {
     this.radius = 16; this.score = 1200;
     this.home = new THREE.Vector2(x, z);
     this.place(x, z, 8);
-    this.heading = angleTo(x, z, CARRIER_POS.x + offset, CARRIER_POS.z);
+    this.heading = wrapAngleTo(x, z, CARRIER_POS.x + offset, CARRIER_POS.z);
   }
   update(dt: number) {
     if (this.y < 52) this.y = Math.min(52, this.y + dt * 12);
     const cx = CARRIER_POS.x + this.offset, cz = CARRIER_POS.z;
     if (this.phase === 'inbound') {
-      this.heading = turnToward(this.heading, angleTo(this.x, this.z, cx, cz), dt * 0.4);
-      if (this.distTo(cx, cz) < 110) { this.phase = 'bombing'; this.drops = 5; }
+      this.heading = turnToward(this.heading, wrapAngleTo(this.x, this.z, cx, cz), dt * 0.4);
+      if (wrapDist(this.x, this.z, cx, cz) < 110) { this.phase = 'bombing'; this.drops = 5; }
     } else if (this.phase === 'bombing') {
       this.dropCd -= dt;
       if (this.dropCd <= 0 && this.drops > 0) {
@@ -551,11 +564,11 @@ export class Bomber extends Entity {
       }
       if (this.drops <= 0) this.phase = 'outbound';
     } else {
-      this.heading = turnToward(this.heading, angleTo(this.x, this.z, this.home.x, this.home.y), dt * 0.35);
-      if (this.distTo(this.home.x, this.home.y) < 60) this.remove = true;
+      this.heading = turnToward(this.heading, wrapAngleTo(this.x, this.z, this.home.x, this.home.y), dt * 0.35);
+      if (wrapDist(this.x, this.z, this.home.x, this.home.y) < 60) this.remove = true;
     }
-    this.x += Math.sin(this.heading) * this.speed * dt;
-    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.x = wrapCoord(this.x + Math.sin(this.heading) * this.speed * dt);
+    this.z = wrapCoord(this.z + Math.cos(this.heading) * this.speed * dt);
     this.sync();
     if (this.hp < this.maxHp * 0.5 && Math.random() < dt * 10) this.g.particles.smokePuff(this.x, this.y, this.z, 2.5, 0.9, 1, 2);
   }
@@ -587,8 +600,9 @@ export class Battleship extends Entity {
     this.radius = 20; this.score = 10000;
     this.place(x, z, 0);
     this.heading = 0;
-    const station = new THREE.Vector2(CARRIER_POS.x + rand(-60, 60), CARRIER_POS.z - 400);
-    this.path = findSeaPath(new THREE.Vector2(x, z + 100), station);
+    // first sail out to the carrier lane, then hunt the carrier along it
+    const laneEntry = new THREE.Vector2(LANE_X + 140, z + 380);
+    this.path = findSeaPath(new THREE.Vector2(x, z + 100), laneEntry);
     this.path.unshift(new THREE.Vector2(x, z));
   }
   hitTest(x: number, z: number, r: number) {
@@ -609,20 +623,30 @@ export class Battleship extends Entity {
       return;
     }
     const wp = this.path[this.pi];
+    let speed = this.speed;
+    let desired = this.heading;
     if (wp) {
-      if (dist(this.x, this.z, wp.x, wp.y) < 20) this.pi++;
-      const t = this.path[this.pi];
-      if (t) {
-        this.heading = turnToward(this.heading, angleTo(this.x, this.z, t.x, t.y), dt * 0.12);
-        this.x += Math.sin(this.heading) * this.speed * dt;
-        this.z += Math.cos(this.heading) * this.speed * dt;
-        if (Math.random() < dt * 12) this.g.particles.wake(this.x - Math.sin(this.heading) * 70 + rand(-10, 10), this.z - Math.cos(this.heading) * 70, 4);
-        if (Math.random() < dt * 8) this.g.particles.wake(this.x + Math.sin(this.heading) * 88, this.z + Math.cos(this.heading) * 88, 3);
-      } else if (!this.stationed) {
-        this.stationed = true;
-        this.g.comms.say('control', 'The Leviathan is in gun range! We are taking fire, Kestrel!', 2);
+      if (dist(this.x, this.z, wp.x, wp.y) < 25) this.pi++;
+      desired = angleTo(this.x, this.z, wp.x, wp.y);
+    } else {
+      // chase: take station beside the carrier, then pace it north
+      const cx = CARRIER_POS.x + 130, cz = CARRIER_POS.z;
+      const d = wrapDist(this.x, this.z, cx, cz);
+      desired = wrapAngleTo(this.x, this.z, cx, cz);
+      speed = 12;
+      if (d < 360) {
+        desired = Math.PI; speed = CARRIER_SPEED;
+        if (!this.stationed) { this.stationed = true; this.g.comms.say('control', 'The Leviathan is in gun range! We are taking fire, Kestrel!', 2); }
       }
+      // keep to deep water
+      const ax = this.x + Math.sin(this.heading) * 110, az = this.z + Math.cos(this.heading) * 110;
+      if (heightAt(ax, az) > -6) desired = Math.atan2(LANE_X + 130 - this.x, Math.cos(this.heading) >= 0 ? 60 : -60);
     }
+    this.heading = turnToward(this.heading, desired, dt * 0.15);
+    this.x = wrapCoord(this.x + Math.sin(this.heading) * speed * dt);
+    this.z = wrapCoord(this.z + Math.cos(this.heading) * speed * dt);
+    if (Math.random() < dt * 12) this.g.particles.wake(this.x - Math.sin(this.heading) * 70 + rand(-10, 10), this.z - Math.cos(this.heading) * 70, 4);
+    if (Math.random() < dt * 8) this.g.particles.wake(this.x + Math.sin(this.heading) * 88, this.z + Math.cos(this.heading) * 88, 3);
     this.y = Math.sin(this.g.time * 0.5) * 0.4;
     this.sync();
     if (Math.random() < dt * 4) {
@@ -646,9 +670,9 @@ export class Battleship extends Entity {
       }
     });
     // main guns vs carrier
-    const dc = this.distTo(CARRIER_POS.x, CARRIER_POS.z);
+    const dc = wrapDist(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z);
     const turrets: THREE.Object3D[] = this.obj.userData.turrets;
-    const ta = angleTo(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z) - this.heading;
+    const ta = wrapAngleTo(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z) - this.heading;
     for (const t of turrets) t.rotation.y = turnToward(t.rotation.y, dc < 700 ? ta : (t.position.z < 0 ? Math.PI : 0), dt * 0.4);
     if (dc < 560) {
       this.mainCd -= dt;
@@ -656,7 +680,8 @@ export class Battleship extends Entity {
         this.mainCd = rand(3.2, 4.5);
         const t = pick(turrets);
         const wp3 = t.getWorldPosition(new THREE.Vector3());
-        const tx = CARRIER_POS.x + rand(-25, 25), tz = CARRIER_POS.z + rand(-110, 110);
+        let tx = wp3.x + wrapDelta(wp3.x, CARRIER_POS.x) + rand(-25, 25), tz = wp3.z + wrapDelta(wp3.z, CARRIER_POS.z) + rand(-110, 110);
+        tz -= CARRIER_SPEED * (dist(wp3.x, wp3.z, tx, tz) / 160);
         const flight = dist(wp3.x, wp3.z, tx, tz) / 160;
         this.g.fire({ kind: 'bshell', team: 'enemy', x: wp3.x, y: wp3.y + 4, z: wp3.z, vx: (tx - wp3.x) / flight, vz: (tz - wp3.z) / flight, life: flight, dmg: 4.2 * this.g.diff.carrierDmg, y0: wp3.y + 4, y1: 14, dur: flight, tx, tz, arc: 90 });
         this.g.particles.flash(wp3.x + Math.sin(this.heading + t.rotation.y) * 18, wp3.y + 4, wp3.z + Math.cos(this.heading + t.rotation.y) * 18, 9);
@@ -809,6 +834,7 @@ export class House extends Entity {
 export class FishingBoat extends Entity {
   ax: number; az: number; ang = rand(0, Math.PI * 2); r = rand(30, 70); speedA = rand(0.05, 0.12);
   flee = 0;
+  follow = false;
   constructor(g: Game, x: number, z: number) {
     super(g);
     this.team = 'civil';
@@ -821,6 +847,7 @@ export class FishingBoat extends Entity {
     this.place(x, z, 0);
   }
   update(dt: number) {
+    if (this.follow) { this.ax = CARRIER_POS.x; this.az = CARRIER_POS.z; }
     this.ang += this.speedA * dt * (this.flee > 0 ? 3 : 1);
     if (this.flee > 0) this.flee -= dt;
     const nx = this.ax + Math.cos(this.ang) * this.r, nz = this.az + Math.sin(this.ang) * this.r;
