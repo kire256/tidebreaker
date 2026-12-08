@@ -13,7 +13,7 @@ import {
 } from './entities';
 import { setNightLevel, makeFishingBoat } from './models';
 import {
-  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island,
+  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord,
 } from './world';
 import { angleTo, clamp, dist, lerp, rand, pick, fmtTime, store } from './util';
 
@@ -258,13 +258,13 @@ export class Game {
           const sp = Math.hypot(p.vx, p.vz);
           let h = Math.atan2(p.vx, p.vz);
           if (pl.targetable) {
-            const want = angleTo(p.x, p.z, pl.x, pl.z);
+            const want = wrapAngleTo(p.x, p.z, pl.x, pl.z);
             let d = want - h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
             h += clamp(d, -1.7 * dt, 1.7 * dt);
           }
           const ns = Math.min(p.speed ?? 135, sp + 120 * dt);
           p.vx = Math.sin(h) * ns; p.vz = Math.cos(h) * ns;
-          p.x += p.vx * dt; p.z += p.vz * dt;
+          p.x = wrapCoord(p.x + p.vx * dt); p.z = wrapCoord(p.z + p.vz * dt);
           p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
           if (Math.random() < dt * 40) this.particles.trail(p.x, p.y, p.z, 0xe0e0e0, 1.4);
           if (pl.targetable && dist(p.x, p.z, pl.x, pl.z) < 6) { p.dead = true; pl.damage(p.dmg); this.particles.explosion(p.x, p.y, p.z, 0.6); }
@@ -401,6 +401,14 @@ export class Game {
       default:
         if (byPlayer && !e.air && e.team === 'enemy') this.stats.ground++;
     }
+  }
+
+  /** player crossed a map edge: move the camera with them so the jump is seamless */
+  onPlayerWrap(dx: number, dz: number) {
+    this.camTarget.x += dx; this.camTarget.z += dz;
+    this.camPos.x += dx; this.camPos.z += dz;
+    // player bullets in flight follow along
+    for (const p of this.projs) if (p.team === 'player') { p.x += dx; p.z += dz; }
   }
 
   onLanded() {

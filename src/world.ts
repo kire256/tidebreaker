@@ -18,6 +18,13 @@ export interface Island {
 
 export const WORLD_HALF = 1800;
 export const PLAY_HALF = 1720;
+/** the map is a torus: flying off one edge brings you out on the opposite edge */
+export const WRAP = WORLD_HALF * 2;
+export function wrapCoord(v: number) { return ((((v + WORLD_HALF) % WRAP) + WRAP) % WRAP) - WORLD_HALF; }
+/** shortest signed delta from a to b across the wrapped map */
+export function wrapDelta(a: number, b: number) { let d = b - a; if (d > WORLD_HALF) d -= WRAP; else if (d < -WORLD_HALF) d += WRAP; return d; }
+export function wrapAngleTo(fx: number, fz: number, tx: number, tz: number) { return Math.atan2(wrapDelta(fx, tx), wrapDelta(fz, tz)); }
+export function wrapDist(ax: number, az: number, bx: number, bz: number) { return Math.hypot(wrapDelta(ax, bx), wrapDelta(az, bz)); }
 export const ALT = 30;            // fixed flight altitude of the gunship
 export const CARRIER_POS = new THREE.Vector3(0, 0, 1380);
 export const DECK_Y = 12;

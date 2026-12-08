@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
-import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT } from './world';
+import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord } from './world';
 import { angleTo, clamp, dist, rand, turnToward, wrapAngle, lerp, pick } from './util';
 
 export type Side = 'enemy' | 'friend' | 'civil';
@@ -481,12 +481,12 @@ export class Jet extends Entity {
     this.lifeT += dt;
     const p = this.g.player;
     if (this.y < ALT + 4) this.y = Math.min(ALT + 4, this.y + dt * 16);
-    let target = angleTo(this.x, this.z, p.x, p.z);
-    const d = this.distTo(p.x, p.z);
+    let target = wrapAngleTo(this.x, this.z, p.x, p.z);
+    const d = wrapDist(this.x, this.z, p.x, p.z);
     if (this.lifeT > 50 || !p.targetable || this.g.state !== 'playing') this.leaving = true;
     if (this.leaving) {
-      target = angleTo(this.x, this.z, this.home.x, this.home.y);
-      if (this.distTo(this.home.x, this.home.y) < 40) { this.remove = true; return; }
+      target = wrapAngleTo(this.x, this.z, this.home.x, this.home.y);
+      if (wrapDist(this.x, this.z, this.home.x, this.home.y) < 40) { this.remove = true; return; }
     }
     // keep away from the carrier's guns
     const dc = this.distTo(CARRIER_POS.x, CARRIER_POS.z);
@@ -494,14 +494,14 @@ export class Jet extends Entity {
     const before = this.heading;
     if (d > 70 || this.leaving) this.heading = turnToward(this.heading, target, dt * 1.5);
     this.bank = lerp(this.bank, clamp(wrapAngle(this.heading - before) / dt * -0.5, -1, 1), dt * 4);
-    this.x += Math.sin(this.heading) * this.speed * dt;
-    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.x = wrapCoord(this.x + Math.sin(this.heading) * this.speed * dt);
+    this.z = wrapCoord(this.z + Math.cos(this.heading) * this.speed * dt);
     this.sync();
     this.obj.rotation.z = this.bank;
     if (Math.random() < dt * 20) this.g.particles.trail(this.x - Math.sin(this.heading) * 9, this.y, this.z - Math.cos(this.heading) * 9, 0xbbbbbb, 0.8);
     if (this.leaving) return;
     this.cd -= dt;
-    const off = Math.abs(wrapAngle(angleTo(this.x, this.z, p.x, p.z) - this.heading));
+    const off = Math.abs(wrapAngle(wrapAngleTo(this.x, this.z, p.x, p.z) - this.heading));
     if (this.cd <= 0 && off < 0.3 && d < 280) { this.burst = 4; this.cd = 2.5 / this.g.sim.alertMul(); }
     if (this.burst > 0 && Math.random() < dt * 12) {
       this.burst--;

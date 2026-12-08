@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Input } from './input';
 import { makeGunship } from './models';
-import { ALT, CARRIER_POS, DECK_Y, PLAY_HALF, heightAt } from './world';
+import { ALT, CARRIER_POS, DECK_Y, heightAt, wrapCoord } from './world';
 import { clamp, lerp, rand, turnToward, wrapAngle, angleTo, dist } from './util';
 
 export type PlayerState = 'flying' | 'landing' | 'landed' | 'crashing' | 'dead' | 'auto';
@@ -121,8 +121,11 @@ export class Player {
       }
     } else {
       this.x += this.vx * dt; this.z += this.vz * dt;
-      this.x = clamp(this.x, -PLAY_HALF, PLAY_HALF);
-      this.z = clamp(this.z, -PLAY_HALF, PLAY_HALF);
+      const wx = wrapCoord(this.x), wz = wrapCoord(this.z);
+      if (wx !== this.x || wz !== this.z) {
+        g.onPlayerWrap(wx - this.x, wz - this.z);
+        this.x = wx; this.z = wz;
+      }
     }
 
     // landing on the carrier
