@@ -1,0 +1,316 @@
+import * as THREE from 'three';
+import { clamp, lerp, smoothstep, fbm, vnoise } from './util';
+
+export interface Peak { x: number; z: number; r: number; h: number }
+export interface Island {
+  name: string;
+  x: number; z: number; r: number;
+  plateau: number; seed: number;
+  peaks: Peak[];
+  factory?: boolean;
+  village?: boolean;
+  airfield?: boolean;
+  radar?: boolean;
+  lighthouse?: boolean;
+  shipyard?: boolean;
+  port?: THREE.Vector2;
+}
+
+export const WORLD_HALF = 1800;
+export const PLAY_HALF = 1720;
+export const ALT = 30;            // fixed flight altitude of the gunship
+export const CARRIER_POS = new THREE.Vector3(0, 0, 1380);
+export const DECK_Y = 12;
+
+// Original map: the "Cinder Reach" archipelago.
+export const ISLANDS: Island[] = [
+  { name: 'Ashgrove', x: -720, z: 640, r: 250, plateau: 7, seed: 1.3, peaks: [{ x: -820, z: 560, r: 110, h: 26 }], factory: true, village: true },
+  { name: 'Kiln Isle', x: 650, z: 520, r: 215, plateau: 6, seed: 2.7, peaks: [{ x: 720, z: 460, r: 95, h: 32 }], factory: true },
+  { name: 'Saltmarrow', x: -1060, z: -150, r: 290, plateau: 8, seed: 4.1, peaks: [{ x: -1160, z: -250, r: 130, h: 34 }], factory: true, village: true },
+  { name: "Magnate's Anvil", x: 0, z: -280, r: 360, plateau: 9, seed: 0.6, peaks: [{ x: -120, z: -440, r: 170, h: 58 }, { x: 160, z: -400, r: 110, h: 36 }], factory: true, shipyard: true },
+  { name: 'Gullrest', x: 990, z: -330, r: 265, plateau: 6, seed: 3.3, peaks: [{ x: 1110, z: -440, r: 80, h: 18 }], factory: true, airfield: true },
+  { name: 'Cobalt Key', x: -480, z: -1000, r: 240, plateau: 7, seed: 5.2, peaks: [{ x: -560, z: -1080, r: 100, h: 28 }], factory: true },
+  { name: 'Tern Rock', x: 720, z: -1080, r: 195, plateau: 6, seed: 6.6, peaks: [{ x: 770, z: -1150, r: 80, h: 26 }], village: true, radar: true, lighthouse: true },
+  { name: 'Palm Cay', x: -300, z: 300, r: 75, plateau: 3, seed: 7.1, peaks: [] },
+  { name: 'Little Moss', x: 320, z: 930, r: 70, plateau: 3, seed: 8.4, peaks: [] },
+  { name: 'Weir Holm', x: -1330, z: 680, r: 100, plateau: 4, seed: 9.9, peaks: [{ x: -1330, z: 700, r: 50, h: 12 }], village: true },
+  { name: 'Brightwater', x: 1360, z: 380, r: 120, plateau: 4, seed: 10.7, peaks: [], village: true, lighthouse: true },
+  { name: 'Skerry', x: 1320, z: -1180, r: 80, plateau: 3, seed: 11.2, peaks: [] },
+  { name: 'Heron Bank', x: -1350, z: -920, r: 95, plateau: 4, seed: 12.5, peaks: [] },
+  { name: 'Lowtide', x: 90, z: -1320, r: 115, plateau: 4, seed: 13.8, peaks: [], village: true },
+];
+
+function islandHeight(isl: Island, x: number, z: number): number {
+  const dx = x - isl.x, dz = z - isl.z;
+  const d0 = Math.hypot(dx, dz);
+  if (d0 > isl.r * 1.45) return -16;
+  const a = Math.atan2(dz, dx);
+  const rr = isl.r * (1 + 0.12 * Math.sin(3 * a + isl.seed) + 0.07 * Math.sin(5 * a + isl.seed * 2.3) + 0.04 * Math.sin(11 * a + isl.seed * 0.7));
+  const d = d0 / rr;
+  const t = clamp((1 - d) / 0.32, 0, 1);
+  const s = t * t * (3 - 2 * t);
+  let h = lerp(-16, isl.plateau, s) + fbm(x * 0.013 + isl.seed, z * 0.013) * 3.5 * s;
+  for (const p of isl.peaks) {
+    const pd = Math.hypot(x - p.x, z - p.z) / p.r;
+    if (pd < 1) h += p.h * smoothstep(1, 0, pd) * s * (0.85 + 0.15 * vnoise(x * 0.05, z * 0.05));
+  }
+  return h;
+}
+
+export function heightAt(x: number, z: number): number {
+  let h = -16;
+  for (const isl of ISLANDS) {
+    const ih = islandHeight(isl, x, z);
+    if (ih > h) h = ih;
+  }
+  return h;
+}
+
+export function islandAt(x: number, z: number): Island | null {
+  for (const isl of ISLANDS) if (Math.hypot(x - isl.x, z - isl.z) < isl.r * 1.3 && heightAt(x, z) > 0) return isl;
+  return null;
+}
+
+/** find a dry, reasonably flat spot near (x,z) */
+export function findLandSpot(cx: number, cz: number, rMin: number, rMax: number, minH = 1.8, maxH = 20, tries = 40): THREE.Vector2 | null {
+  for (let i = 0; i < tries; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = lerp(rMin, rMax, Math.random());
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    const h = heightAt(x, z);
+    if (h < minH || h > maxH) continue;
+    const slope = Math.abs(heightAt(x + 6, z) - h) + Math.abs(heightAt(x, z + 6) - h);
+    if (slope > 4) continue;
+    return new THREE.Vector2(x, z);
+  }
+  return null;
+}
+
+/** march from island centre toward a direction until deep water */
+export function coastPoint(isl: Island, dirX: number, dirZ: number, depth = -7, extra = 24): THREE.Vector2 {
+  const l = Math.hypot(dirX, dirZ) || 1;
+  dirX /= l; dirZ /= l;
+  let r = 0;
+  while (r < isl.r * 2 && heightAt(isl.x + dirX * r, isl.z + dirZ * r) > depth) r += 4;
+  r += extra;
+  return new THREE.Vector2(isl.x + dirX * r, isl.z + dirZ * r);
+}
+
+// ---------------------------------------------------------------------------
+// Terrain + water meshes
+
+export function buildTerrain(): THREE.Mesh {
+  const size = WORLD_HALF * 2, seg = 260;
+  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const sandWet = new THREE.Color(0xa89870), sand = new THREE.Color(0xe6d49b), grass1 = new THREE.Color(0x67a84c),
+    grass2 = new THREE.Color(0x4d8a3b), scrub = new THREE.Color(0x7a8a45), rock = new THREE.Color(0x8b8576), peak = new THREE.Color(0xc9c4b6),
+    deep = new THREE.Color(0x3a6a7a);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const h = heightAt(x, z);
+    pos.setY(i, h);
+    const n = vnoise(x * 0.04, z * 0.04);
+    if (h < -9) c.copy(deep);
+    else if (h < 0.2) c.copy(deep).lerp(sandWet, smoothstep(-9, 0.2, h));
+    else if (h < 2.2) c.copy(sand);
+    else if (h < 14) c.copy(grass1).lerp(grass2, n * 0.5 + 0.5);
+    else if (h < 28) c.copy(scrub).lerp(rock, smoothstep(14, 28, h));
+    else c.copy(rock).lerp(peak, smoothstep(34, 55, h));
+    c.offsetHSL(0, 0, n * 0.03);
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export class Water {
+  mesh: THREE.Mesh;
+  uniforms = { uTime: { value: 0 } };
+  constructor() {
+    const geo = new THREE.PlaneGeometry(9000, 9000, 180, 180);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshPhongMaterial({
+      color: 0x1d7fa6, transparent: true, opacity: 0.8, flatShading: true,
+      shininess: 90, specular: 0x88bbdd,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.uniforms.uTime;
+      shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         float wx = position.x, wz = position.z;
+         transformed.y += sin(wx*0.021 + uTime*1.3)*1.1 + cos(wz*0.027 + uTime*1.05)*0.9 + sin((wx+wz)*0.045 + uTime*2.1)*0.35;`
+      );
+    };
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.receiveShadow = true;
+  }
+  update(t: number) { this.uniforms.uTime.value = t; }
+}
+
+// ---------------------------------------------------------------------------
+// Day / night
+
+export class Environment {
+  sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  hemi = new THREE.HemisphereLight(0xbfe3ff, 0x50603a, 1.1);
+  time = 0.3; // 0 midnight, .25 dawn, .5 noon, .75 dusk
+  dayLength = 600;
+  night = 0;
+  frozen = false;
+  private fogColor = new THREE.Color();
+  constructor(private scene: THREE.Scene) {
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const s = this.sun.shadow.camera;
+    s.left = -420; s.right = 420; s.top = 420; s.bottom = -420; s.near = 10; s.far = 1600;
+    this.sun.shadow.bias = -0.0008;
+    scene.add(this.sun, this.sun.target, this.hemi);
+    scene.fog = new THREE.Fog(0x9fd0ee, 700, 1900);
+  }
+  update(dt: number, focus: THREE.Vector3) {
+    if (!this.frozen) this.time = (this.time + dt / this.dayLength) % 1;
+    const ang = (this.time - 0.25) * Math.PI * 2; // 0 at dawn, PI/2 at noon
+    const elev = Math.sin(ang) + 0.3; // biased so nights are shorter than days
+    const day = smoothstep(-0.15, 0.25, elev);
+    const golden = smoothstep(0.45, 0.05, Math.abs(elev)) * smoothstep(-0.2, 0.05, elev);
+    this.night = 1 - day;
+    const sunDir = new THREE.Vector3(Math.cos(ang) * 0.8, Math.max(0.3, Math.abs(Math.sin(ang))), 0.45).normalize();
+    this.sun.position.copy(focus).addScaledVector(sunDir, 700);
+    this.sun.target.position.copy(focus);
+    const sunCol = new THREE.Color(0xfff4e0).lerp(new THREE.Color(0xff9a4a), golden);
+    const moonCol = new THREE.Color(0x8aa6ff);
+    this.sun.color.copy(sunCol).lerp(moonCol, this.night);
+    this.sun.intensity = lerp(0.55, 2.3, day);
+    this.hemi.intensity = lerp(0.55, 1.15, day);
+    this.hemi.color.set(0xbfe3ff).lerp(new THREE.Color(0x34406e), this.night);
+    this.hemi.groundColor.set(0x50603a).lerp(new THREE.Color(0x1a1f30), this.night);
+    this.fogColor.set(0x9fd0ee).lerp(new THREE.Color(0xf2a36b), golden * 0.7).lerp(new THREE.Color(0x0d1430), this.night);
+    (this.scene.fog as THREE.Fog).color.copy(this.fogColor);
+    this.scene.background = this.fogColor;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ship navigation grid (A*) so convoys and the dreadnought sail around islands
+
+const CELL = 30;
+const GN = Math.ceil((WORLD_HALF * 2) / CELL);
+let navWater: Uint8Array | null = null;
+
+function buildNav() {
+  navWater = new Uint8Array(GN * GN);
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+    const x = -WORLD_HALF + (i + 0.5) * CELL, z = -WORLD_HALF + (j + 0.5) * CELL;
+    let ok = heightAt(x, z) < -6;
+    if (ok) for (const [ox, oz] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) if (heightAt(x + ox, z + oz) > -4) { ok = false; break; }
+    navWater[j * GN + i] = ok ? 1 : 0;
+  }
+}
+
+function cellOf(x: number, z: number): [number, number] {
+  return [clamp(Math.floor((x + WORLD_HALF) / CELL), 0, GN - 1), clamp(Math.floor((z + WORLD_HALF) / CELL), 0, GN - 1)];
+}
+function nearestWater(i: number, j: number): [number, number] {
+  if (navWater![j * GN + i]) return [i, j];
+  for (let r = 1; r < 20; r++)
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= GN || b >= GN) continue;
+      if (navWater![b * GN + a]) return [a, b];
+    }
+  return [i, j];
+}
+
+export function seaClear(ax: number, az: number, bx: number, bz: number) {
+  const l = Math.hypot(bx - ax, bz - az);
+  const n = Math.ceil(l / 10);
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    if (heightAt(lerp(ax, bx, t), lerp(az, bz, t)) > -4.5) return false;
+  }
+  return true;
+}
+
+const pathCache = new Map<string, THREE.Vector2[]>();
+export function findSeaPath(from: THREE.Vector2, to: THREE.Vector2): THREE.Vector2[] {
+  if (!navWater) buildNav();
+  const key = `${Math.round(from.x)},${Math.round(from.y)}>${Math.round(to.x)},${Math.round(to.y)}`;
+  const cached = pathCache.get(key);
+  if (cached) return cached.map((v) => v.clone());
+  const [si, sj] = nearestWater(...cellOf(from.x, from.y));
+  const [ti, tj] = nearestWater(...cellOf(to.x, to.y));
+  const N = GN * GN;
+  const g = new Float32Array(N).fill(Infinity);
+  const came = new Int32Array(N).fill(-1);
+  const closed = new Uint8Array(N);
+  const start = sj * GN + si, goal = tj * GN + ti;
+  g[start] = 0;
+  // binary heap
+  const heap: number[] = [start];
+  const f = new Float32Array(N).fill(Infinity);
+  const hfn = (idx: number) => Math.hypot((idx % GN) - ti, Math.floor(idx / GN) - tj);
+  f[start] = hfn(start);
+  const push = (n: number) => {
+    heap.push(n);
+    let k = heap.length - 1;
+    while (k > 0) { const p = (k - 1) >> 1; if (f[heap[p]] <= f[heap[k]]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; }
+  };
+  const pop = () => {
+    const top = heap[0]; const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last; let k = 0;
+      for (;;) {
+        const l = 2 * k + 1, r = l + 1; let m = k;
+        if (l < heap.length && f[heap[l]] < f[heap[m]]) m = l;
+        if (r < heap.length && f[heap[r]] < f[heap[m]]) m = r;
+        if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const cur = pop();
+    if (closed[cur]) continue;
+    if (cur === goal) break;
+    closed[cur] = 1;
+    const ci = cur % GN, cj = Math.floor(cur / GN);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const ni = ci + di, nj = cj + dj;
+      if (ni < 0 || nj < 0 || ni >= GN || nj >= GN) continue;
+      const n = nj * GN + ni;
+      if (!navWater![n] || closed[n]) continue;
+      const cost = g[cur] + (di && dj ? 1.414 : 1);
+      if (cost < g[n]) { g[n] = cost; came[n] = cur; f[n] = cost + hfn(n); push(n); }
+    }
+  }
+  const pts: THREE.Vector2[] = [];
+  if (came[goal] === -1 && goal !== start) { pts.push(from.clone(), to.clone()); }
+  else {
+    let c = goal;
+    const raw: THREE.Vector2[] = [];
+    while (c !== -1) { raw.push(new THREE.Vector2(-WORLD_HALF + ((c % GN) + 0.5) * CELL, -WORLD_HALF + (Math.floor(c / GN) + 0.5) * CELL)); c = came[c]; }
+    raw.reverse();
+    raw[0] = from.clone(); raw[raw.length - 1] = to.clone();
+    // string pulling
+    let anchor = 0;
+    pts.push(raw[0]);
+    while (anchor < raw.length - 1) {
+      let k = raw.length - 1;
+      while (k > anchor + 1 && !seaClear(raw[anchor].x, raw[anchor].y, raw[k].x, raw[k].y)) k--;
+      pts.push(raw[k]);
+      anchor = k;
+    }
+  }
+  pathCache.set(key, pts.map((v) => v.clone()));
+  return pts;
+}

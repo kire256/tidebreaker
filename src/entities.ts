@@ -1,0 +1,860 @@
+import * as THREE from 'three';
+import type { Game } from './game';
+import * as M from './models';
+import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT } from './world';
+import { angleTo, clamp, dist, rand, turnToward, wrapAngle, lerp, pick } from './util';
+
+export type Side = 'enemy' | 'friend' | 'civil';
+
+export abstract class Entity {
+  obj: THREE.Object3D = new THREE.Group();
+  x = 0; z = 0; y = 0; heading = 0;
+  hp = 10; maxHp = 10; radius = 8;
+  alive = true; remove = false;
+  team: Side = 'enemy';
+  air = false; ship = false; structure = false; bombOnly = false;
+  score = 100;
+  label = '';
+  kind = '';
+  hitFlash = 0;
+  constructor(public g: Game) {}
+  place(x: number, z: number, y?: number) {
+    this.x = x; this.z = z;
+    this.y = y ?? Math.max(0, heightAt(x, z));
+    this.sync();
+  }
+  sync() {
+    this.obj.position.set(this.x, this.y, this.z);
+    this.obj.rotation.y = this.heading;
+  }
+  /** 2D hit test (gameplay is 2.5D: everything is resolved on the x/z plane) */
+  hitTest(x: number, z: number, r: number) { return dist(x, z, this.x, this.z) < this.radius + r; }
+  distTo(x: number, z: number) { return dist(x, z, this.x, this.z); }
+  update(_dt: number) {}
+  damage(amount: number, kind: 'bullet' | 'bomb' | 'blast', byPlayer = true) {
+    if (!this.alive) return;
+    if (this.bombOnly && kind === 'bullet') {
+      this.g.particles.sparks(this.x + rand(-4, 4), this.y + 6, this.z + rand(-4, 4), 2);
+      return;
+    }
+    this.hp -= amount;
+    this.hitFlash = 0.1;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+      this.onDestroyed(byPlayer);
+      this.g.onDestroyed(this, byPlayer);
+    } else this.onHit(kind);
+  }
+  onHit(_kind: string) {}
+  onDestroyed(_byPlayer: boolean) {
+    this.g.particles.explosion(this.x, this.y + 2, this.z, this.air ? 1 : 1.2, this.ship || this.y < 0.5);
+    this.g.audio.explosion(1, this.g.vol(this.x, this.z));
+    this.remove = true;
+  }
+  dispose() { this.obj.removeFromParent(); }
+}
+
+// ----------------------------------------------------------------------------
+// Friendly carrier
+
+export class Carrier extends Entity {
+  crew: THREE.Object3D[] = [];
+  ciwsCd = 0;
+  sinkT = 0;
+  constructor(g: Game) {
+    super(g);
+    this.team = 'friend';
+    this.kind = 'carrier';
+    this.label = 'CVS Meridian';
+    this.obj = M.makeCarrier();
+    this.heading = Math.PI;
+    this.hp = this.maxHp = 100;
+    this.radius = 30;
+    this.structure = true;
+    this.place(CARRIER_POS.x, CARRIER_POS.z, 0);
+    for (let i = 0; i < 10; i++) {
+      const p = M.makePerson(pick([0xf1c40f, 0x2e86c1, 0xc0392b, 0x27ae60, 0xecf0f1]));
+      p.position.set(rand(-22, 18), 12.7, rand(-90, 90));
+      p.userData = { tx: p.position.x, tz: p.position.z, wait: rand(0, 3), cheer: false, phase: rand(0, 6) };
+      this.obj.add(p);
+      this.crew.push(p);
+    }
+  }
+  /** carrier is long: test against its centre line */
+  hitTest(x: number, z: number, r: number) {
+    return Math.abs(x - this.x) < 30 + r && Math.abs(z - this.z) < 105 + r;
+  }
+  update(dt: number) {
+    const ud = this.obj.userData;
+    ud.radar.rotation.y += dt * 1.5;
+    // gentle bobbing
+    this.obj.position.y = Math.sin(this.g.time * 0.6) * 0.4 - this.sinkT * 6;
+    this.obj.rotation.z = Math.sin(this.g.time * 0.45) * 0.008 + this.sinkT * 0.12;
+    // deck crew wander
+    for (const p of this.crew) {
+      const u = p.userData;
+      if (u.cheer) {
+        u.phase += dt * 9;
+        p.position.y = 12.7 + Math.abs(Math.sin(u.phase)) * 2;
+        p.rotation.y += dt * 2;
+        continue;
+      }
+      u.wait -= dt;
+      if (u.wait > 0) continue;
+      const dx = u.tx - p.position.x, dz = u.tz - p.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1) { u.tx = rand(-22, 18); u.tz = rand(-90, 90); u.wait = rand(1, 5); continue; }
+      p.position.x += (dx / d) * 6 * dt; p.position.z += (dz / d) * 6 * dt;
+      p.rotation.y = Math.atan2(dx, dz);
+    }
+    if (!this.alive) return;
+    // damage effects
+    if (this.hp < 70 && Math.random() < dt * 6) this.g.particles.smokePuff(this.x + rand(-15, 15), 14, this.z + rand(-60, 60), 4, 0.8, 10, 3);
+    if (this.hp < 40 && Math.random() < dt * 14) this.g.particles.fire(this.x + rand(-15, 15), 14, this.z + rand(-60, 60), 2.5);
+    // point defence against aircraft
+    this.ciwsCd -= dt;
+    if (this.ciwsCd <= 0) {
+      let best: Entity | null = null, bd = 280;
+      for (const e of this.g.entities) if (e.alive && e.air && e.team === 'enemy') {
+        const d = e.distTo(this.x, this.z);
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (best) {
+        this.ciwsCd = 0.14;
+        const mount = pick(this.obj.userData.ciws as THREE.Object3D[]);
+        const wp = mount.getWorldPosition(new THREE.Vector3());
+        const a = angleTo(wp.x, wp.z, best.x, best.z) + rand(-0.12, 0.12);
+        mount.rotation.y = a - this.heading;
+        this.g.fire({ kind: 'ciws', team: 'friend', x: wp.x, y: wp.y + 2, z: wp.z, vx: Math.sin(a) * 380, vz: Math.cos(a) * 380, life: 0.8, dmg: 0.9 * this.g.diff.ciws, y0: wp.y + 2, y1: best.y, dur: bd / 380 });
+        if (Math.random() < 0.5) this.g.audio.gun(0.25 * this.g.vol(this.x, this.z));
+      } else this.ciwsCd = 0.4;
+    }
+  }
+  damage(amount: number, kind: 'bullet' | 'bomb' | 'blast', byPlayer = true) {
+    if (byPlayer) return; // no friendly fire on the carrier
+    super.damage(amount, kind, byPlayer);
+    this.g.hud.flashCarrier();
+  }
+  onDestroyed() {
+    for (let i = 0; i < 6; i++) setTimeout(() => this.g.particles.explosion(this.x + rand(-20, 20), 14, this.z + rand(-80, 80), 2.5, true), i * 300);
+    this.g.audio.explosion(3, 1);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Factories ("foundries") – the victory targets and the heart of the bay economy
+
+export class Factory extends Entity {
+  level = 1;
+  stock = 25;
+  upgrade = 0;
+  defenses: Entity[] = [];
+  port: THREE.Vector2;
+  dockLand: THREE.Vector2;
+  model!: THREE.Group;
+  smokeT = 0;
+  ruinT = 0;
+  constructor(g: Game, public island: Island) {
+    super(g);
+    this.kind = 'factory';
+    this.label = `${island.name} Foundry`;
+    this.structure = true;
+    this.bombOnly = true;
+    this.radius = 22;
+    this.score = 2500;
+    const cache = island as any;
+    cache._factorySpot ??= findLandSpot(island.x, island.z, 0, island.r * 0.35, 2, 24, 120) ?? new THREE.Vector2(island.x, island.z);
+    const spot: THREE.Vector2 = cache._factorySpot;
+    this.place(spot.x, spot.y);
+    this.y -= 1.5;
+    this.heading = rand(0, Math.PI * 2);
+    this.setLevel(1, true);
+    this.port = island.port!;
+    // land-side end of the dock (for trucks)
+    const dx = this.port.x - island.x, dz = this.port.y - island.z, l = Math.hypot(dx, dz);
+    let r = l;
+    while (r > 0 && heightAt(island.x + (dx / l) * r, island.z + (dz / l) * r) < 2) r -= 4;
+    this.dockLand = new THREE.Vector2(island.x + (dx / l) * r, island.z + (dz / l) * r);
+  }
+  setLevel(l: number, initial = false) {
+    this.level = l;
+    if (this.model) this.obj.remove(this.model);
+    this.model = M.makeFactory(l);
+    if (initial) { this.obj = new THREE.Group(); this.sync(); }
+    this.obj.add(this.model);
+    const newMax = 80 + l * 30;
+    this.hp += newMax - this.maxHp;
+    this.maxHp = newMax;
+    if (!initial) {
+      this.g.particles.sparks(this.x, this.y + 20, this.z, 20);
+    }
+  }
+  update(dt: number) {
+    this.smokeT -= dt;
+    if (!this.alive) {
+      this.ruinT += dt;
+      if (this.smokeT <= 0) { this.smokeT = this.ruinT < 30 ? 0.15 : 0.6; this.g.particles.smokePuff(this.x + rand(-8, 8), this.y + 4, this.z + rand(-8, 8), 5, 0.9, 10, 4); }
+      if (this.ruinT < 12 && Math.random() < dt * 10) this.g.particles.fire(this.x + rand(-12, 12), this.y + 2, this.z + rand(-10, 10), 3);
+      return;
+    }
+    // stack smoke shows production
+    if (this.smokeT <= 0) {
+      this.smokeT = clamp(0.9 - this.stock / 80, 0.18, 0.9);
+      const stacks: THREE.Vector3[] = this.model.userData.stacks;
+      const s = pick(stacks);
+      const wp = s.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading).add(this.obj.position);
+      this.g.particles.smokePuff(wp.x, wp.y + 2, wp.z, 3, 0.55, 9, 4);
+      if (this.g.env.night > 0.4 && Math.random() < 0.3) this.g.particles.fire(wp.x, wp.y + 1, wp.z, 1);
+    }
+    const frac = this.hp / this.maxHp;
+    if (frac < 0.66 && Math.random() < dt * (1 - frac) * 12) this.g.particles.smokePuff(this.x + rand(-12, 12), this.y + 12, this.z + rand(-10, 10), 4, 0.95, 8, 3);
+    if (frac < 0.4 && Math.random() < dt * 12) this.g.particles.fire(this.x + rand(-12, 12), this.y + 10, this.z + rand(-10, 10), 2.5);
+    // slow repairs when stocked
+    if (this.hp < this.maxHp && this.stock > 5) { this.hp = Math.min(this.maxHp, this.hp + dt * 0.8); this.stock -= dt * 0.3; }
+    // flag waves
+    this.model.userData.flag.rotation.y = Math.sin(this.g.time * 3 + this.x) * 0.25;
+  }
+  onHit() {
+    this.g.particles.explosion(this.x + rand(-8, 8), this.y + 8, this.z + rand(-8, 8), 0.6);
+  }
+  onDestroyed() {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        this.g.particles.explosion(this.x + rand(-16, 16), this.y + rand(4, 14), this.z + rand(-14, 14), 2.2);
+        this.g.audio.explosion(2, this.g.vol(this.x, this.z));
+        this.g.shake(1.2);
+      }, i * 220);
+    }
+    this.obj.remove(this.model);
+    const ruin = M.makeRuin();
+    this.obj.add(ruin);
+    // defenses lose their supply line; they stay but stop being rebuilt
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Static & mobile defenses
+
+abstract class Gunner extends Entity {
+  cd = rand(1, 3);
+  range = 230;
+  rate = 1.8;
+  turret!: THREE.Object3D;
+  muzzleY = 4;
+  owner: Factory | null = null;
+  canSee() {
+    const p = this.g.player;
+    return p.targetable && this.distTo(p.x, p.z) < this.range;
+  }
+  aimTurret(dt: number) {
+    const p = this.g.player;
+    const a = angleTo(this.x, this.z, p.x, p.z) - this.heading;
+    this.turret.rotation.y = turnToward(this.turret.rotation.y, a, dt * 3);
+  }
+}
+
+export class AAGun extends Gunner {
+  constructor(g: Game, x: number, z: number, owner: Factory | null) {
+    super(g);
+    this.kind = 'aa'; this.label = 'Flak battery';
+    this.owner = owner;
+    this.obj = M.makeAAGun();
+    this.turret = this.obj.userData.turret;
+    this.hp = this.maxHp = 22;
+    this.radius = 7; this.score = 250;
+    this.range = 240; this.rate = 1.7;
+    this.place(x, z);
+  }
+  update(dt: number) {
+    if (!this.canSee()) return;
+    this.aimTurret(dt);
+    this.cd -= dt;
+    if (this.cd <= 0) {
+      this.cd = this.rate * rand(0.8, 1.2) / this.g.sim.alertMul();
+      this.g.aimShot(this, this.y + this.muzzleY, 'flak', 170, 5);
+      if (Math.random() < 0.6) setTimeout(() => this.alive && this.g.aimShot(this, this.y + this.muzzleY, 'flak', 170, 5), 160);
+    }
+  }
+}
+
+export class SAMSite extends Gunner {
+  constructor(g: Game, x: number, z: number, owner: Factory | null) {
+    super(g);
+    this.kind = 'sam'; this.label = 'Missile site';
+    this.owner = owner;
+    this.obj = M.makeSAM();
+    this.turret = this.obj.userData.turret;
+    this.hp = this.maxHp = 30;
+    this.radius = 8; this.score = 400;
+    this.range = 340; this.rate = 7;
+    this.place(x, z);
+  }
+  update(dt: number) {
+    if (!this.canSee()) return;
+    this.aimTurret(dt);
+    this.cd -= dt;
+    if (this.cd <= 0) {
+      this.cd = this.rate * rand(0.85, 1.2) / this.g.sim.alertMul();
+      const a = this.turret.rotation.y + this.heading;
+      this.g.fire({ kind: 'missile', team: 'enemy', x: this.x, y: this.y + 5, z: this.z, vx: Math.sin(a) * 60, vz: Math.cos(a) * 60, life: 5, dmg: 13, y0: this.y + 5, y1: ALT, dur: 1.2, speed: 135 });
+      this.g.audio.missile(this.g.vol(this.x, this.z));
+      this.g.hud.missileWarning();
+    }
+  }
+}
+
+export class Tank extends Gunner {
+  waypoints: THREE.Vector2[] = [];
+  wi = 0;
+  speed = rand(9, 14);
+  constructor(g: Game, cx: number, cz: number, owner: Factory | null) {
+    super(g);
+    this.kind = 'tank'; this.label = 'Tank';
+    this.owner = owner;
+    this.obj = M.makeTank();
+    this.turret = this.obj.userData.turret;
+    this.hp = this.maxHp = 18;
+    this.radius = 6; this.score = 300;
+    this.range = 190; this.rate = 2.4;
+    for (let i = 0; i < 6; i++) {
+      const s = findLandSpot(cx, cz, 40, 120, 1.5, 22, 20);
+      if (s) this.waypoints.push(s);
+    }
+    const s0 = this.waypoints[0] ?? new THREE.Vector2(cx + 40, cz);
+    this.place(s0.x, s0.y);
+  }
+  update(dt: number) {
+    const wp = this.waypoints[this.wi];
+    if (wp) {
+      const d = dist(this.x, this.z, wp.x, wp.y);
+      if (d < 4) this.wi = (this.wi + 1) % this.waypoints.length;
+      else {
+        this.heading = turnToward(this.heading, angleTo(this.x, this.z, wp.x, wp.y), dt * 1.6);
+        const nx = this.x + Math.sin(this.heading) * this.speed * dt, nz = this.z + Math.cos(this.heading) * this.speed * dt;
+        if (heightAt(nx, nz) > 1) { this.x = nx; this.z = nz; }
+        else this.wi = (this.wi + 1) % this.waypoints.length;
+        this.y = heightAt(this.x, this.z);
+        if (Math.random() < dt * 3) this.g.particles.smokePuff(this.x - Math.sin(this.heading) * 5, this.y + 1, this.z - Math.cos(this.heading) * 5, 1.2, 0.2, 2, 1);
+      }
+      this.sync();
+    }
+    if (!this.canSee()) return;
+    this.aimTurret(dt);
+    this.cd -= dt;
+    if (this.cd <= 0) {
+      this.cd = this.rate * rand(0.8, 1.2) / this.g.sim.alertMul();
+      this.g.aimShot(this, this.y + 4, 'shell', 150, 4);
+    }
+  }
+}
+
+function seaRing(cx: number, cz: number, r: number) {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    for (let rr = r; rr < r * 1.8; rr += 15) {
+      const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+      if (heightAt(x, z) < -7) { pts.push(new THREE.Vector2(x, z)); break; }
+    }
+  }
+  return pts;
+}
+
+export class PatrolBoat extends Gunner {
+  ring: THREE.Vector2[];
+  wi = 0;
+  speed = 20;
+  constructor(g: Game, island: Island, owner: Factory | null) {
+    super(g);
+    this.kind = 'boat'; this.label = 'Gunboat';
+    this.owner = owner;
+    this.ship = true;
+    this.obj = M.makePatrolBoat();
+    this.turret = this.obj.userData.turret;
+    this.hp = this.maxHp = 24;
+    this.radius = 9; this.score = 350;
+    this.range = 220; this.rate = 2;
+    this.ring = seaRing(island.x, island.z, island.r * 1.2);
+    if (Math.random() < 0.5) this.ring.reverse();
+    const s = this.ring[0] ?? new THREE.Vector2(island.x + island.r * 1.5, island.z);
+    this.wi = 1 % Math.max(1, this.ring.length);
+    this.place(s.x, s.y, 0);
+  }
+  update(dt: number) {
+    const wp = this.ring[this.wi];
+    if (wp) {
+      if (dist(this.x, this.z, wp.x, wp.y) < 12) this.wi = (this.wi + 1) % this.ring.length;
+      this.heading = turnToward(this.heading, angleTo(this.x, this.z, wp.x, wp.y), dt * 0.9);
+      this.x += Math.sin(this.heading) * this.speed * dt; this.z += Math.cos(this.heading) * this.speed * dt;
+      if (Math.random() < dt * 10) this.g.particles.wake(this.x - Math.sin(this.heading) * 9, this.z - Math.cos(this.heading) * 9, 1.6);
+    }
+    this.y = Math.sin(this.g.time * 2 + this.x) * 0.5;
+    this.sync();
+    this.obj.rotation.z = Math.sin(this.g.time * 1.7 + this.z) * 0.05;
+    if (!this.canSee()) return;
+    this.aimTurret(dt);
+    this.cd -= dt;
+    if (this.cd <= 0) {
+      this.cd = this.rate * rand(0.8, 1.2) / this.g.sim.alertMul();
+      this.g.aimShot(this, 4, 'flak', 165, 4);
+    }
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Supply convoys
+
+export class Freighter extends Entity {
+  path: THREE.Vector2[];
+  pi = 1;
+  speed = 15;
+  constructor(g: Game, public from: Factory, public to: Factory | 'shipyard', public cargo: number) {
+    super(g);
+    this.kind = 'freighter';
+    this.label = 'Supply freighter';
+    this.ship = true;
+    this.obj = M.makeFreighter();
+    this.hp = this.maxHp = 40;
+    this.radius = 10; this.score = 600;
+    const dest = to === 'shipyard' ? g.shipyard.berth : to.port;
+    this.path = findSeaPath(from.port, dest);
+    this.place(from.port.x, from.port.y, 0);
+    const n = this.path[1] ?? dest;
+    this.heading = angleTo(this.x, this.z, n.x, n.y);
+  }
+  hitTest(x: number, z: number, r: number) {
+    // capsule along heading, half-length 22
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const dx = x - this.x, dz = z - this.z;
+    const t = clamp(dx * fx + dz * fz, -22, 26);
+    return dist(x, z, this.x + fx * t, this.z + fz * t) < 7 + r;
+  }
+  update(dt: number) {
+    const wp = this.path[this.pi];
+    if (!wp) { this.arrive(); return; }
+    if (dist(this.x, this.z, wp.x, wp.y) < 14) { this.pi++; if (this.pi >= this.path.length) { this.arrive(); return; } }
+    const t = this.path[this.pi];
+    this.heading = turnToward(this.heading, angleTo(this.x, this.z, t.x, t.y), dt * 0.5);
+    this.x += Math.sin(this.heading) * this.speed * dt;
+    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.y = Math.sin(this.g.time * 1.3 + this.x * 0.1) * 0.4 - 0.5;
+    this.sync();
+    this.obj.rotation.z = Math.sin(this.g.time * 0.9 + this.z) * 0.03;
+    if (Math.random() < dt * 8) this.g.particles.wake(this.x - Math.sin(this.heading) * 24, this.z - Math.cos(this.heading) * 24, 2.5);
+    if (Math.random() < dt * 2) this.g.particles.smokePuff(this.x - Math.sin(this.heading) * 20, 14, this.z - Math.cos(this.heading) * 20, 1.8, 0.7, 5, 2.5);
+  }
+  arrive() {
+    if (this.remove) return;
+    this.remove = true;
+    this.g.sim.delivered(this);
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    this.g.particles.explosion(this.x + Math.sin(this.heading) * 15, 3, this.z + Math.cos(this.heading) * 15, 1.4, true);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Aircraft
+
+export class Jet extends Entity {
+  speed = 128;
+  cd = 2;
+  burst = 0;
+  lifeT = 0;
+  bank = 0;
+  home: THREE.Vector2;
+  leaving = false;
+  constructor(g: Game, x: number, z: number, heading: number) {
+    super(g);
+    this.kind = 'jet'; this.label = 'Interceptor';
+    this.air = true;
+    this.obj = M.makeJet();
+    this.hp = this.maxHp = 12;
+    this.radius = 8; this.score = 500;
+    this.home = new THREE.Vector2(x, z);
+    this.heading = heading;
+    this.place(x, z, 8);
+  }
+  update(dt: number) {
+    this.lifeT += dt;
+    const p = this.g.player;
+    if (this.y < ALT + 4) this.y = Math.min(ALT + 4, this.y + dt * 16);
+    let target = angleTo(this.x, this.z, p.x, p.z);
+    const d = this.distTo(p.x, p.z);
+    if (this.lifeT > 50 || !p.targetable || this.g.state !== 'playing') this.leaving = true;
+    if (this.leaving) {
+      target = angleTo(this.x, this.z, this.home.x, this.home.y);
+      if (this.distTo(this.home.x, this.home.y) < 40) { this.remove = true; return; }
+    }
+    // keep away from the carrier's guns
+    const dc = this.distTo(CARRIER_POS.x, CARRIER_POS.z);
+    if (dc < 360) target = angleTo(CARRIER_POS.x, CARRIER_POS.z, this.x, this.z);
+    const before = this.heading;
+    if (d > 70 || this.leaving) this.heading = turnToward(this.heading, target, dt * 1.5);
+    this.bank = lerp(this.bank, clamp(wrapAngle(this.heading - before) / dt * -0.5, -1, 1), dt * 4);
+    this.x += Math.sin(this.heading) * this.speed * dt;
+    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.sync();
+    this.obj.rotation.z = this.bank;
+    if (Math.random() < dt * 20) this.g.particles.trail(this.x - Math.sin(this.heading) * 9, this.y, this.z - Math.cos(this.heading) * 9, 0xbbbbbb, 0.8);
+    if (this.leaving) return;
+    this.cd -= dt;
+    const off = Math.abs(wrapAngle(angleTo(this.x, this.z, p.x, p.z) - this.heading));
+    if (this.cd <= 0 && off < 0.3 && d < 280) { this.burst = 4; this.cd = 2.5 / this.g.sim.alertMul(); }
+    if (this.burst > 0 && Math.random() < dt * 12) {
+      this.burst--;
+      const a = this.heading + rand(-0.05, 0.05);
+      this.g.fire({ kind: 'jetgun', team: 'enemy', x: this.x, y: this.y, z: this.z, vx: Math.sin(a) * 330 + Math.sin(this.heading) * this.speed, vz: Math.cos(a) * 330 + Math.cos(this.heading) * this.speed, life: 0.9, dmg: 2.5, y0: this.y, y1: ALT, dur: 0.3 });
+      this.g.audio.enemyShot(this.g.vol(this.x, this.z) * 0.8);
+    }
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    // falling wreck
+    const g = this.g, x = this.x, z = this.z, h = this.heading;
+    for (let i = 1; i < 6; i++) setTimeout(() => g.particles.smokePuff(x + Math.sin(h) * i * 12, ALT - i * 5, z + Math.cos(h) * i * 12, 3, 0.9, 2, 2), i * 90);
+    setTimeout(() => { const y = heightAt(x + Math.sin(h) * 70, z + Math.cos(h) * 70); g.particles.explosion(x + Math.sin(h) * 70, Math.max(0, y), z + Math.cos(h) * 70, 0.9, y < 0); }, 650);
+  }
+}
+
+export class Bomber extends Entity {
+  speed = 52;
+  phase: 'inbound' | 'bombing' | 'outbound' = 'inbound';
+  drops = 0;
+  dropCd = 0;
+  home: THREE.Vector2;
+  constructor(g: Game, x: number, z: number, public offset: number) {
+    super(g);
+    this.kind = 'bomber'; this.label = 'Heavy bomber';
+    this.air = true;
+    this.obj = M.makeBomber();
+    this.hp = this.maxHp = 34;
+    this.radius = 16; this.score = 1200;
+    this.home = new THREE.Vector2(x, z);
+    this.place(x, z, 8);
+    this.heading = angleTo(x, z, CARRIER_POS.x + offset, CARRIER_POS.z);
+  }
+  update(dt: number) {
+    if (this.y < 52) this.y = Math.min(52, this.y + dt * 12);
+    const cx = CARRIER_POS.x + this.offset, cz = CARRIER_POS.z;
+    if (this.phase === 'inbound') {
+      this.heading = turnToward(this.heading, angleTo(this.x, this.z, cx, cz), dt * 0.4);
+      if (this.distTo(cx, cz) < 110) { this.phase = 'bombing'; this.drops = 5; }
+    } else if (this.phase === 'bombing') {
+      this.dropCd -= dt;
+      if (this.dropCd <= 0 && this.drops > 0) {
+        this.dropCd = 0.45; this.drops--;
+        this.g.fire({ kind: 'abomb', team: 'enemy', x: this.x, y: this.y - 3, z: this.z, vx: Math.sin(this.heading) * this.speed * 0.8, vy: 0, vz: Math.cos(this.heading) * this.speed * 0.8, life: 6, dmg: 2.6 * this.g.diff.carrierDmg, y0: 0, y1: 0, dur: 0 });
+        this.g.audio.bombDrop();
+      }
+      if (this.drops <= 0) this.phase = 'outbound';
+    } else {
+      this.heading = turnToward(this.heading, angleTo(this.x, this.z, this.home.x, this.home.y), dt * 0.35);
+      if (this.distTo(this.home.x, this.home.y) < 60) this.remove = true;
+    }
+    this.x += Math.sin(this.heading) * this.speed * dt;
+    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.sync();
+    if (this.hp < this.maxHp * 0.5 && Math.random() < dt * 10) this.g.particles.smokePuff(this.x, this.y, this.z, 2.5, 0.9, 1, 2);
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    const g = this.g, x = this.x, z = this.z, h = this.heading;
+    setTimeout(() => { const tx = x + Math.sin(h) * 60, tz = z + Math.cos(h) * 60; const y = heightAt(tx, tz); g.particles.explosion(tx, Math.max(0, y), tz, 1.6, y < 0); g.audio.explosion(1.5, g.vol(tx, tz)); }, 900);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// The dreadnought
+
+export class Battleship extends Entity {
+  path: THREE.Vector2[];
+  pi = 1;
+  speed = 9;
+  aaCd: number[] = [0, 0.4, 0.8, 1.2];
+  mainCd = 4;
+  sinking = 0;
+  stationed = false;
+  constructor(g: Game, x: number, z: number, public num: number) {
+    super(g);
+    this.kind = 'battleship';
+    this.label = num > 1 ? `Leviathan ${['', '', 'II', 'III', 'IV', 'V'][num] ?? num}` : 'Leviathan';
+    this.ship = true;
+    this.obj = M.makeBattleship(1);
+    this.hp = this.maxHp = 520 * g.diff.bossHp * (1 + (num - 1) * 0.25);
+    this.radius = 20; this.score = 10000;
+    this.place(x, z, 0);
+    this.heading = 0;
+    const station = new THREE.Vector2(CARRIER_POS.x + rand(-60, 60), CARRIER_POS.z - 400);
+    this.path = findSeaPath(new THREE.Vector2(x, z + 100), station);
+    this.path.unshift(new THREE.Vector2(x, z));
+  }
+  hitTest(x: number, z: number, r: number) {
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const dx = x - this.x, dz = z - this.z;
+    const t = clamp(dx * fx + dz * fz, -75, 85);
+    return dist(x, z, this.x + fx * t, this.z + fz * t) < 15 + r;
+  }
+  update(dt: number) {
+    if (!this.alive) {
+      this.sinking += dt;
+      this.obj.position.y = -this.sinking * 3;
+      this.obj.rotation.z = this.sinking * 0.05;
+      this.obj.rotation.x = -this.sinking * 0.03;
+      if (Math.random() < dt * 20) this.g.particles.fire(this.x + rand(-15, 15), Math.max(1, 12 - this.sinking * 3), this.z + rand(-60, 60), 3);
+      if (Math.random() < dt * 8) this.g.particles.smokePuff(this.x + rand(-15, 15), 10, this.z + rand(-60, 60), 6, 0.95, 10, 4);
+      if (this.sinking > 9) this.remove = true;
+      return;
+    }
+    const wp = this.path[this.pi];
+    if (wp) {
+      if (dist(this.x, this.z, wp.x, wp.y) < 20) this.pi++;
+      const t = this.path[this.pi];
+      if (t) {
+        this.heading = turnToward(this.heading, angleTo(this.x, this.z, t.x, t.y), dt * 0.12);
+        this.x += Math.sin(this.heading) * this.speed * dt;
+        this.z += Math.cos(this.heading) * this.speed * dt;
+        if (Math.random() < dt * 12) this.g.particles.wake(this.x - Math.sin(this.heading) * 70 + rand(-10, 10), this.z - Math.cos(this.heading) * 70, 4);
+        if (Math.random() < dt * 8) this.g.particles.wake(this.x + Math.sin(this.heading) * 88, this.z + Math.cos(this.heading) * 88, 3);
+      } else if (!this.stationed) {
+        this.stationed = true;
+        this.g.comms.say('control', 'The Leviathan is in gun range! We are taking fire, Kestrel!', 2);
+      }
+    }
+    this.y = Math.sin(this.g.time * 0.5) * 0.4;
+    this.sync();
+    if (Math.random() < dt * 4) {
+      const sp = (this.obj.userData.stackPos as THREE.Vector3).clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading).add(this.obj.position);
+      this.g.particles.smokePuff(sp.x, sp.y, sp.z, 4, 0.8, 10, 4);
+    }
+    const frac = this.hp / this.maxHp;
+    if (frac < 0.6 && Math.random() < dt * 10) this.g.particles.fire(this.x + rand(-10, 10), 12, this.z + rand(-50, 50), 2.5);
+    // AA mounts
+    const p = this.g.player;
+    const aa: THREE.Object3D[] = this.obj.userData.aa;
+    aa.forEach((m, i) => {
+      this.aaCd[i] -= dt;
+      const wp2 = m.getWorldPosition(new THREE.Vector3());
+      if (p.targetable && dist(wp2.x, wp2.z, p.x, p.z) < 250) {
+        m.userData.turret.rotation.y = angleTo(wp2.x, wp2.z, p.x, p.z) - this.heading;
+        if (this.aaCd[i] <= 0) {
+          this.aaCd[i] = rand(1.3, 2.2) / this.g.sim.alertMul();
+          this.g.aimShot({ x: wp2.x, z: wp2.z } as Entity, wp2.y + 3, 'flak', 175, 5);
+        }
+      }
+    });
+    // main guns vs carrier
+    const dc = this.distTo(CARRIER_POS.x, CARRIER_POS.z);
+    const turrets: THREE.Object3D[] = this.obj.userData.turrets;
+    const ta = angleTo(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z) - this.heading;
+    for (const t of turrets) t.rotation.y = turnToward(t.rotation.y, dc < 700 ? ta : (t.position.z < 0 ? Math.PI : 0), dt * 0.4);
+    if (dc < 560) {
+      this.mainCd -= dt;
+      if (this.mainCd <= 0) {
+        this.mainCd = rand(3.2, 4.5);
+        const t = pick(turrets);
+        const wp3 = t.getWorldPosition(new THREE.Vector3());
+        const tx = CARRIER_POS.x + rand(-25, 25), tz = CARRIER_POS.z + rand(-110, 110);
+        const flight = dist(wp3.x, wp3.z, tx, tz) / 160;
+        this.g.fire({ kind: 'bshell', team: 'enemy', x: wp3.x, y: wp3.y + 4, z: wp3.z, vx: (tx - wp3.x) / flight, vz: (tz - wp3.z) / flight, life: flight, dmg: 4.2 * this.g.diff.carrierDmg, y0: wp3.y + 4, y1: 14, dur: flight, tx, tz, arc: 90 });
+        this.g.particles.flash(wp3.x + Math.sin(this.heading + t.rotation.y) * 18, wp3.y + 4, wp3.z + Math.cos(this.heading + t.rotation.y) * 18, 9);
+        this.g.particles.smokePuff(wp3.x, wp3.y + 4, wp3.z, 6, 0.5, 4, 2);
+        this.g.audio.explosion(0.7, this.g.vol(this.x, this.z) * 0.9);
+        this.g.shake(0.3);
+      }
+    }
+  }
+  damage(amount: number, kind: 'bullet' | 'bomb' | 'blast', byPlayer = true) {
+    super.damage(kind === 'bullet' ? amount * 0.12 : amount, kind, byPlayer);
+  }
+  onHit(kind: string) {
+    if (kind !== 'bullet') this.g.particles.explosion(this.x + rand(-10, 10), 10, this.z + rand(-40, 40), 0.7);
+    else this.g.particles.sparks(this.x + rand(-8, 8), 10, this.z + rand(-30, 30), 2);
+  }
+  onDestroyed() {
+    for (let i = 0; i < 10; i++) setTimeout(() => {
+      this.g.particles.explosion(this.x + rand(-15, 15), 12, this.z + rand(-70, 70), 2.8, true);
+      this.g.audio.explosion(2.5, this.g.vol(this.x, this.z));
+      this.g.shake(1.5);
+    }, i * 260);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Shipyard, airfield, radar
+
+export class Shipyard extends Entity {
+  berth: THREE.Vector2;
+  hull: THREE.Group;
+  constructor(g: Game, cx: number, cz: number) {
+    super(g);
+    this.kind = 'shipyard'; this.label = 'Leviathan Drydock';
+    this.structure = true; this.bombOnly = true;
+    this.hp = this.maxHp = 1e9;
+    this.radius = 30; this.score = 0;
+    this.obj = M.makeShipyard();
+    this.place(cx, cz, 0);
+    this.berth = new THREE.Vector2(cx, cz + 120);
+    this.hull = M.makeBattleship(0);
+    this.hull.position.set(0, -2, 0);
+    this.obj.add(this.hull);
+  }
+  hitTest(x: number, z: number, r: number) { return Math.abs(x - this.x) < 34 + r && Math.abs(z - this.z) < 100 + r; }
+  setProgress(p: number) {
+    M.setBattleshipBuilt(this.hull, p);
+    this.hull.position.y = -2;
+  }
+  update(dt: number) {
+    const gans: THREE.Object3D[] = this.obj.userData.gantries;
+    gans.forEach((gn, i) => {
+      gn.userData.hook.position.y = 30 + Math.sin(this.g.time * 0.6 + i * 2) * 8;
+      gn.userData.hook.position.x = Math.sin(this.g.time * 0.25 + i) * 22;
+    });
+    if (this.g.sim.building && Math.random() < dt * 3) this.g.particles.sparks(this.x + rand(-14, 14), rand(8, 20), this.z + rand(-70, 70), 3);
+  }
+  damage(amount: number, kind: 'bullet' | 'bomb' | 'blast') {
+    if (kind === 'bullet') { this.g.particles.sparks(this.x + rand(-10, 10), 10, this.z + rand(-40, 40), 2); return; }
+    if (kind === 'bomb') this.g.sim.sabotage();
+  }
+}
+
+export function makeAirstrip(island: Island) {
+  const rw = M.makeRunway(260);
+  const ry = Math.max(heightAt(island.x + 30, island.z), 3);
+  rw.position.set(island.x + 30, ry, island.z - 10);
+  rw.rotation.y = 0.15;
+  return rw;
+}
+
+export class Hangar extends Entity {
+  runwayStart: THREE.Vector2;
+  runwayHeading: number;
+  constructor(g: Game, island: Island) {
+    super(g);
+    this.kind = 'hangar'; this.label = 'Gullrest Airbase';
+    this.structure = true; this.bombOnly = true;
+    this.hp = this.maxHp = 140;
+    this.radius = 20; this.score = 3000;
+    this.obj = M.makeHangar();
+    this.place(island.x - 40, island.z + 60);
+    this.y -= 1;
+    this.heading = 0;
+    this.sync();
+    this.runwayHeading = Math.PI + 0.15;
+    this.runwayStart = new THREE.Vector2(island.x + 30 + Math.sin(0.15) * 120, island.z - 10 + Math.cos(0.15) * 120);
+  }
+  onHit() { this.g.particles.explosion(this.x + rand(-10, 10), this.y + 8, this.z + rand(-10, 10), 0.7); }
+  update(dt: number) {
+    if (!this.alive && Math.random() < dt * 5) this.g.particles.smokePuff(this.x + rand(-10, 10), this.y + 4, this.z + rand(-10, 10), 5, 0.9, 9, 4);
+  }
+  onDestroyed() {
+    for (let i = 0; i < 4; i++) setTimeout(() => this.g.particles.explosion(this.x + rand(-14, 14), this.y + 6, this.z + rand(-14, 14), 2), i * 200);
+    this.g.audio.explosion(2, this.g.vol(this.x, this.z));
+    this.obj.clear();
+    this.obj.add(M.makeRuin());
+  }
+}
+
+export class RadarStation extends Entity {
+  constructor(g: Game, island: Island) {
+    super(g);
+    this.kind = 'radar'; this.label = 'Tern Rock Radar';
+    this.structure = true;
+    this.hp = this.maxHp = 45;
+    this.radius = 10; this.score = 1500;
+    this.obj = M.makeRadar();
+    const s = findLandSpot(island.x, island.z, 0, island.r * 0.4, 3, 30) ?? new THREE.Vector2(island.x, island.z);
+    this.place(s.x, s.y);
+  }
+  update(dt: number) {
+    if (!this.alive) { if (Math.random() < dt * 3) this.g.particles.smokePuff(this.x, this.y + 3, this.z, 4, 0.9, 8, 3); return; }
+    this.obj.userData.dish.rotation.y += dt * 1.2;
+    this.obj.userData.blink.visible = Math.sin(this.g.time * 5) > 0;
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    this.remove = false;
+    this.obj.userData.dish.visible = false;
+    this.obj.userData.blink.visible = false;
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Civilians & ambient traffic
+
+export class House extends Entity {
+  constructor(g: Game, x: number, z: number) {
+    super(g);
+    this.team = 'civil';
+    this.kind = 'house'; this.label = 'Village house';
+    this.structure = true;
+    this.hp = this.maxHp = 16;
+    this.radius = 6; this.score = -300;
+    this.obj = M.makeHouse();
+    this.heading = rand(0, Math.PI * 2);
+    this.place(x, z);
+    this.y -= 0.5;
+    this.sync();
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    this.remove = false;
+    this.obj.clear();
+    const r = M.makeRuin(); r.scale.setScalar(0.25); this.obj.add(r);
+  }
+}
+
+export class FishingBoat extends Entity {
+  ax: number; az: number; ang = rand(0, Math.PI * 2); r = rand(30, 70); speedA = rand(0.05, 0.12);
+  flee = 0;
+  constructor(g: Game, x: number, z: number) {
+    super(g);
+    this.team = 'civil';
+    this.kind = 'fishing'; this.label = 'Fishing boat';
+    this.ship = true;
+    this.hp = this.maxHp = 10;
+    this.radius = 6; this.score = -300;
+    this.obj = M.makeFishingBoat();
+    this.ax = x; this.az = z;
+    this.place(x, z, 0);
+  }
+  update(dt: number) {
+    this.ang += this.speedA * dt * (this.flee > 0 ? 3 : 1);
+    if (this.flee > 0) this.flee -= dt;
+    const nx = this.ax + Math.cos(this.ang) * this.r, nz = this.az + Math.sin(this.ang) * this.r;
+    if (heightAt(nx, nz) < -4) {
+      this.heading = angleTo(this.x, this.z, nx, nz);
+      this.x = nx; this.z = nz;
+    } else this.speedA = -this.speedA;
+    this.y = Math.sin(this.g.time * 1.8 + this.ax) * 0.6;
+    this.sync();
+    this.obj.rotation.z = Math.sin(this.g.time * 1.4 + this.az) * 0.1;
+    if (Math.random() < dt * 3) this.g.particles.wake(this.x, this.z, 1);
+  }
+}
+
+export class Truck extends Entity {
+  a: THREE.Vector2; b: THREE.Vector2; toB = true; speed = rand(14, 20); wait = rand(0, 4);
+  constructor(g: Game, a: THREE.Vector2, b: THREE.Vector2) {
+    super(g);
+    this.kind = 'truck'; this.label = 'Supply truck';
+    this.hp = this.maxHp = 6;
+    this.radius = 5; this.score = 100;
+    this.obj = M.makeTruck(pick([0x8a6a3a, 0x6a2a20, 0x4a4a4a]));
+    this.a = a; this.b = b;
+    this.place(a.x, a.y);
+  }
+  update(dt: number) {
+    if (this.wait > 0) { this.wait -= dt; return; }
+    const t = this.toB ? this.b : this.a;
+    const d = dist(this.x, this.z, t.x, t.y);
+    if (d < 4) { this.toB = !this.toB; this.wait = rand(2, 5); return; }
+    this.heading = turnToward(this.heading, angleTo(this.x, this.z, t.x, t.y), dt * 3);
+    this.x += Math.sin(this.heading) * this.speed * dt;
+    this.z += Math.cos(this.heading) * this.speed * dt;
+    this.y = Math.max(0.5, heightAt(this.x, this.z));
+    this.sync();
+  }
+}

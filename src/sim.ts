@@ -1,0 +1,218 @@
+// The bay economy: foundries produce goods, convoys trade them between islands and to the drydock,
+// deliveries upgrade foundries and finance new defenses; the drydock assembles the dreadnought.
+import * as THREE from 'three';
+import type { Game } from './game';
+import { Factory, Freighter, AAGun, SAMSite, Tank, PatrolBoat, Jet, Bomber, Battleship, Entity } from './entities';
+import { findLandSpot } from './world';
+import { pick, rand, clamp } from './util';
+
+export class BaySim {
+  progress = 0;          // dreadnought construction 0..100
+  building = true;
+  battleship: Battleship | null = null;
+  battleshipsBuilt = 0;
+  alert = 0;             // rises with player aggression
+  freighterT = 8;
+  buildT = 3;
+  jetT = 70;
+  bomberT: number;
+  bomberWarned = false;
+  bombersActive = false;
+  milestones = new Set<number>();
+  constructor(private g: Game) {
+    this.bomberT = g.diff.bomberStart;
+  }
+  get factories() { return this.g.factories; }
+  aliveFactories() { return this.factories.filter((f) => f.alive); }
+  alertMul() { return (1 + this.alert * 0.06) * (this.g.radar?.alive ? 1.25 : 1) * this.g.diff.fireRate; }
+
+  update(dt: number) {
+    const g = this.g, d = g.diff;
+    const alive = this.aliveFactories();
+    this.alert = Math.max(0, this.alert - dt * 0.02);
+    // production
+    for (const f of alive) {
+      f.stock += dt * (0.55 + f.level * 0.25) * d.prod;
+      f.upgrade += dt * 0.12 * d.prod;
+      // surplus stock is invested in expansion
+      if (f.stock > 70) { const inv = dt * 1.2; f.stock -= inv; f.upgrade += inv; }
+      if (f.upgrade >= 55 * f.level && f.level < 4) this.levelUp(f);
+    }
+    // drydock
+    if (this.building) {
+      const before = this.progress;
+      this.progress += dt * alive.length * 0.0125 * d.prod * (1 + this.battleshipsBuilt * 0.25);
+      this.checkMilestones(before);
+      g.shipyard.setProgress(this.progress / 100);
+      if (this.progress >= 100) this.launch();
+    }
+    // convoys
+    this.freighterT -= dt;
+    if (this.freighterT <= 0) {
+      this.freighterT = rand(9, 15) / d.prod;
+      const src = alive.filter((f) => f.stock >= 30);
+      if (src.length) {
+        const from = pick(src);
+        let to: Factory | 'shipyard';
+        const others = alive.filter((f) => f !== from);
+        if (this.building && (Math.random() < 0.55 || !others.length)) to = 'shipyard';
+        else if (others.length) to = others.sort((a, b) => a.level - b.level)[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * others.length)];
+        else to = 'shipyard';
+        from.stock -= 30;
+        const fr = new Freighter(g, from, to, 30);
+        g.add(fr);
+        if (Math.random() < 0.5) g.comms.ticker(`Convoy departs ${from.island.name} bound for ${to === 'shipyard' ? 'the Anvil drydock' : to.island.name}`, 'enemy');
+      }
+    }
+    // spend stock on defenses
+    this.buildT -= dt;
+    if (this.buildT <= 0) {
+      this.buildT = 3.5 / d.prod;
+      for (const f of alive) this.tryBuild(f);
+    }
+    // air power
+    if (g.hangar?.alive && g.state === 'playing') {
+      this.jetT -= dt * (1 + this.alert * 0.08) * (g.radar?.alive ? 1.3 : 1);
+      const jets = g.entities.filter((e) => e.kind === 'jet' && e.alive).length;
+      const maxJets = clamp(1 + Math.floor(g.time / 150) + (this.alert > 6 ? 1 : 0), 1, d.maxJets);
+      if (this.jetT <= 0 && jets < maxJets && g.player.targetable) {
+        this.jetT = rand(22, 38);
+        const h = g.hangar;
+        g.add(new Jet(g, h.runwayStart.x, h.runwayStart.y, h.runwayHeading));
+        g.comms.ticker('Interceptor scrambled from Gullrest', 'alert');
+        g.comms.say('control', ['Bandit airborne out of Gullrest, Kestrel.', 'Enemy fighter inbound. Watch your six.', 'Radar shows a fighter climbing out of Gullrest.'], 1, 'jet', 25);
+      }
+      this.bomberT -= dt;
+      if (!this.bomberWarned && this.bomberT < 25) {
+        this.bomberWarned = true;
+        g.comms.ticker('INTERCEPT: Combine bomber wing fuelling at Gullrest', 'alert');
+        g.comms.say('control', 'Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us.', 2);
+      }
+      if (this.bomberT <= 0) {
+        this.bomberT = rand(65, 90) / d.prod;
+        this.bomberWarned = this.bomberT > 25 ? false : true;
+        const n = clamp(1 + Math.floor((g.time - d.bomberStart) / 200), 1, 3);
+        const h = g.hangar;
+        for (let i = 0; i < n; i++) g.add(new Bomber(g, h.runwayStart.x + i * 30, h.runwayStart.y + i * 20, (i - (n - 1) / 2) * 30));
+        g.comms.ticker(`${n} bomber${n > 1 ? 's' : ''} inbound to the Meridian!`, 'alert');
+        g.comms.say('control', n > 1 ? 'Bomber formation inbound on the Meridian! Intercept, Kestrel!' : 'Bomber inbound on the Meridian! Take it down!', 2);
+        g.audio.warn();
+      }
+    }
+  }
+
+  levelUp(f: Factory) {
+    f.upgrade = 0;
+    f.setLevel(f.level + 1);
+    this.g.comms.ticker(`${f.island.name} foundry expands to grade ${f.level}`, 'enemy');
+    if (f.level === 3) this.g.comms.say('control', `Kestrel, the ${f.island.name} foundry has expanded. Expect missile sites there now.`, 1, 'lvl', 20);
+  }
+
+  tryBuild(f: Factory) {
+    const g = this.g;
+    f.defenses = f.defenses.filter((e) => e.alive);
+    const cap = 2 + f.level * 2;
+    if (f.defenses.length >= cap || f.stock < 18) return;
+    f.stock -= 18;
+    const counts = { aa: 0, tank: 0, boat: 0, sam: 0 } as Record<string, number>;
+    for (const d of f.defenses) counts[d.kind] = (counts[d.kind] ?? 0) + 1;
+    let e: Entity | null = null;
+    const r = Math.random();
+    if (f.level >= 3 && counts.sam < f.level - 2 && r < 0.4) {
+      const s = findLandSpot(f.x, f.z, 50, 130); if (s) e = new SAMSite(g, s.x, s.y, f);
+    } else if (counts.boat < Math.ceil(f.level / 2) && r < 0.55) {
+      e = new PatrolBoat(g, f.island, f);
+    } else if (counts.tank < f.level && r < 0.75) {
+      e = new Tank(g, f.x, f.z, f);
+    } else {
+      const s = findLandSpot(f.x, f.z, 35, 140); if (s) e = new AAGun(g, s.x, s.y, f);
+    }
+    if (!e) return;
+    f.defenses.push(e);
+    g.add(e);
+    g.particles.sparks(e.x, e.y + 3, e.z, 8);
+    if (Math.random() < 0.35) g.comms.ticker(`New ${e.label.toLowerCase()} deployed on ${f.island.name}`, 'enemy');
+  }
+
+  delivered(fr: Freighter) {
+    const g = this.g;
+    if (fr.to === 'shipyard') {
+      if (this.building) {
+        const before = this.progress;
+        this.progress += fr.cargo * 0.11 * g.diff.prod;
+        this.checkMilestones(before);
+        g.comms.ticker(`Steel delivered to the Anvil drydock — Leviathan ${Math.floor(this.progress)}%`, 'enemy');
+      }
+    } else if (fr.to.alive) {
+      fr.to.stock += fr.cargo;
+      fr.to.upgrade += fr.cargo;
+      if (fr.to.upgrade >= 55 * fr.to.level && fr.to.level < 4) this.levelUp(fr.to);
+    }
+  }
+
+  checkMilestones(before: number) {
+    for (const m of [25, 50, 75, 90]) {
+      if (before < m && this.progress >= m && !this.milestones.has(m + this.battleshipsBuilt * 1000)) {
+        this.milestones.add(m + this.battleshipsBuilt * 1000);
+        this.g.comms.ticker(`INTEL: Leviathan hull ${m}% complete at the Anvil drydock`, 'alert');
+        if (m >= 50) this.g.comms.say('control', m === 90 ? 'Kestrel, the Leviathan is nearly finished. Bombing the drydock will set them back.' : `Intel says the Leviathan is ${m} percent complete.`, 1);
+        if (m === 50) this.g.comms.say('enemy', 'Citizens of the Reach. The Leviathan rises. Your liberators will sink beneath it.', 1);
+      }
+    }
+  }
+
+  sabotage() {
+    if (!this.building) return;
+    this.progress = Math.max(0, this.progress - 4.5);
+    this.g.shipyard.setProgress(this.progress / 100);
+    this.g.comms.ticker(`Drydock hit! Leviathan construction set back to ${Math.floor(this.progress)}%`, 'good');
+    this.g.addScore(150, this.g.shipyard.x, 20, this.g.shipyard.z, 'SABOTAGE');
+  }
+
+  launch() {
+    const g = this.g;
+    this.building = false;
+    this.progress = 100;
+    this.battleshipsBuilt++;
+    const sy = g.shipyard;
+    this.battleship = new Battleship(g, sy.x, sy.z, this.battleshipsBuilt);
+    g.add(this.battleship);
+    sy.setProgress(0);
+    g.comms.ticker(`${this.battleship.label.toUpperCase()} HAS LAUNCHED — dreadnought under way toward the Meridian`, 'alert');
+    g.comms.say('enemy', 'The Leviathan sails. Meridian, you have one hour to strike your colours.', 2);
+    g.comms.say('control', 'Kestrel, the Leviathan is under way and heading for us! Sink it before it reaches gun range!', 2);
+    g.hud.bigMessage(`${this.battleship.label.toUpperCase()} LAUNCHED`, 'alert');
+    g.audio.alarm();
+  }
+
+  battleshipSunk() {
+    this.battleship = null;
+    this.building = this.aliveFactories().length > 0;
+    this.progress = 0;
+  }
+
+  onPlayerKill(e: Entity) {
+    this.alert = Math.min(12, this.alert + (e.structure ? 2 : 0.5));
+  }
+}
+
+export interface Difficulty {
+  name: string;
+  prod: number;
+  enemyDmg: number;
+  carrierDmg: number;
+  fireRate: number;
+  bomberStart: number;
+  bossHp: number;
+  maxJets: number;
+  lives: number;
+  ciws: number;
+}
+
+export const DIFFICULTIES: Record<string, Difficulty> = {
+  recruit: { name: 'Recruit', prod: 0.75, enemyDmg: 0.6, carrierDmg: 0.6, fireRate: 0.75, bomberStart: 420, bossHp: 0.8, maxJets: 2, lives: 4, ciws: 1.4 },
+  veteran: { name: 'Veteran', prod: 1, enemyDmg: 1, carrierDmg: 1, fireRate: 1, bomberStart: 300, bossHp: 1, maxJets: 3, lives: 3, ciws: 1 },
+  ace: { name: 'Ace', prod: 1.3, enemyDmg: 1.35, carrierDmg: 1.3, fireRate: 1.25, bomberStart: 220, bossHp: 1.3, maxJets: 5, lives: 3, ciws: 0.8 },
+};
+
+export const tmpV = new THREE.Vector3();

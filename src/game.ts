@@ -1,0 +1,793 @@
+import * as THREE from 'three';
+import { Audio, distVol } from './audio';
+import { Comms } from './comms';
+import { HUD } from './hud';
+import { Input } from './input';
+import { Particles } from './particles';
+import { Proj, ProjectileRenderer } from './projectiles';
+import { Player, PAD } from './player';
+import { Ambient, villageSites } from './ambient';
+import { BaySim, DIFFICULTIES, Difficulty } from './sim';
+import {
+  Entity, Carrier, Factory, Shipyard, Hangar, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
+} from './entities';
+import { setNightLevel, makeFishingBoat } from './models';
+import {
+  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island,
+} from './world';
+import { angleTo, clamp, dist, lerp, rand, pick, fmtTime, store } from './util';
+
+export type GameState = 'menu' | 'intro' | 'playing' | 'paused' | 'victory' | 'defeat';
+
+export interface Settings {
+  controls: 'classic' | 'direct';
+  voices: boolean;
+  music: number;
+  difficulty: string;
+  camera: 'tactical' | 'chase';
+}
+
+const FLAVOR = [
+  'Saltmarrow fish market reports a fine catch of silver bream',
+  'Weather: light trade winds, seas moderate, visibility good',
+  'Brightwater lighthouse keeper marks thirty years of service',
+  'Combine radio claims "record steel output" at Magnate\'s Anvil',
+  'Meridian galley announces fish pie for supper. Again.',
+  'Lowtide villagers report Combine trucks requisitioning fuel',
+  'Weir Holm ferry suspended until further notice',
+  'Tide tables: high water at Gullrest within the hour',
+  'Reach Radio plays requests for the crew of the Meridian',
+  'Seabird colony on Skerry undisturbed by the fighting, say naturalists',
+  'Combine Magnate Orsolya Vex has not been seen in public for six weeks',
+  'Heron Bank fishermen hide their boats in the mangroves',
+];
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera: THREE.PerspectiveCamera;
+  env: Environment;
+  water: Water;
+  particles: Particles;
+  projRenderer: ProjectileRenderer;
+  audio = new Audio();
+  comms: Comms;
+  input = new Input();
+  hud: HUD;
+  ambient!: Ambient;
+  sim!: BaySim;
+  player!: Player;
+  carrier!: Carrier;
+  shipyard!: Shipyard;
+  hangar: Hangar | null = null;
+  radar: RadarStation | null = null;
+  factories: Factory[] = [];
+  entities: Entity[] = [];
+  projs: Proj[] = [];
+  state: GameState = 'menu';
+  prevState: GameState = 'menu';
+  time = 0;          // mission time
+  clock = 0;         // real time
+  timeScale = 1;
+  score = 0;
+  lives = 3;
+  bonusAt = [25000, 60000, 100000];
+  diff: Difficulty = DIFFICULTIES.veteran;
+  settings: Settings;
+  stats = this.freshStats();
+  camTarget = new THREE.Vector3(0, 0, CARRIER_POS.z);
+  camPos = new THREE.Vector3(0, 300, CARRIER_POS.z + 200);
+  zoom = 1;
+  shakeAmt = 0;
+  cine: { t: number; phase: number; kind: string; landedAt: number; fw: number; flotilla: FishingBoat[] } | null = null;
+  respawnT = -1;
+  onDebrief: (() => void) | null = null;
+  onMenu: (() => void) | null = null;
+  private staticBuilt = false;
+
+  constructor(container: HTMLElement) {
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    container.appendChild(this.renderer.domElement);
+    this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 2, 5000);
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener('wheel', (e) => { this.zoom = clamp(this.zoom + Math.sign(e.deltaY) * 0.08, 0.6, 1.6); }, { passive: true });
+
+    this.env = new Environment(this.scene);
+    this.scene.add(buildTerrain());
+    this.water = new Water();
+    this.scene.add(this.water.mesh);
+    this.particles = new Particles(this.scene);
+    this.projRenderer = new ProjectileRenderer(this.scene);
+    this.comms = new Comms(this.audio);
+    this.comms.voices = this.settings.voices;
+    this.hud = new HUD(this);
+    this.buildMission();
+  }
+
+  saveSettings() { store.set('tidebreaker.settings', JSON.stringify(this.settings)); }
+  freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0 }; }
+
+  // ---------------------------------------------------------------------------
+  // World setup
+
+  private buildStatic() {
+    // ports
+    for (const isl of ISLANDS) if (isl.factory) {
+      let dx = 0 - isl.x, dz = 350 - isl.z;
+      if (isl.shipyard) { dx = 1; dz = 0.25; }
+      isl.port = coastPoint(isl, dx, dz, -8, 26);
+    }
+    const gull = ISLANDS.find((i) => i.airfield)!;
+    this.scene.add(makeAirstrip(gull));
+  }
+
+  buildMission() {
+    // clear previous
+    for (const e of this.entities) e.dispose();
+    this.entities = [];
+    this.factories = [];
+    this.projs = [];
+    this.particles.clear();
+    if (this.player) this.player.obj.removeFromParent();
+    if (!this.staticBuilt) this.buildStatic();
+
+    this.diff = DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran;
+    this.carrier = new Carrier(this);
+    this.add(this.carrier);
+    for (const isl of ISLANDS) {
+      if (isl.factory) { const f = new Factory(this, isl); this.factories.push(f); this.add(f); }
+      if (isl.shipyard) {
+        const c = coastPoint(isl, 0, 1, -9, 0);
+        this.shipyard = new Shipyard(this, c.x, c.y + 92);
+        this.add(this.shipyard);
+      }
+      if (isl.airfield) { this.hangar = new Hangar(this, isl); this.add(this.hangar); }
+      if (isl.radar) { this.radar = new RadarStation(this, isl); this.add(this.radar); }
+      if (isl.village) {
+        const cache = isl as any;
+        cache._village ??= villageSites(isl, Math.floor(isl.r / 22));
+        for (const s of cache._village as THREE.Vector2[]) this.add(new House(this, s.x, s.y));
+        for (let i = 0; i < 2; i++) {
+          const a = rand(0, Math.PI * 2);
+          const c = coastPoint(isl, Math.cos(a), Math.sin(a), -8, 60);
+          this.add(new FishingBoat(this, c.x, c.y));
+        }
+      }
+    }
+    for (const f of this.factories) {
+      const n = 1 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) this.add(new Truck(this, new THREE.Vector2(f.x + rand(-20, 20), f.z + rand(-20, 20)), f.dockLand.clone()));
+    }
+    this.sim = new BaySim(this);
+    // seed some starting defenses
+    for (const f of this.factories) for (let i = 0; i < 2; i++) { f.stock += 18; this.sim.tryBuild(f); }
+    this.player = new Player(this);
+    this.player.respawn();
+    this.player.invuln = 0;
+    if (!this.staticBuilt) {
+      this.ambient = new Ambient(this);
+      this.ambient.populate();
+      this.staticBuilt = true;
+    }
+    this.time = 0;
+    this.score = 0;
+    this.lives = this.diff.lives;
+    this.stats = this.freshStats();
+    this.bonusAt = [25000, 60000, 100000];
+    this.cine = null;
+    this.timeScale = 1;
+    this.respawnT = -1;
+    this.env.time = 0.36;
+    this.env.frozen = false;
+    this.camTarget.set(PAD.x, 0, PAD.y);
+  }
+
+  add(e: Entity) { this.entities.push(e); this.scene.add(e.obj); }
+
+  // ---------------------------------------------------------------------------
+  // Projectiles & combat
+
+  fire(o: Partial<Proj> & { kind: Proj['kind']; team: Proj['team']; x: number; y: number; z: number; vx: number; vz: number }) {
+    const p: Proj = { vy: 0, life: 1, dmg: 1, y0: o.y, y1: o.y, t: 0, dur: 1, ...o } as Proj;
+    this.projs.push(p);
+    return p;
+  }
+
+  aimShot(from: { x: number; z: number }, y: number, kind: Proj['kind'], speed: number, dmg: number) {
+    const p = this.player;
+    const d = dist(from.x, from.z, p.x, p.z);
+    const tt = d / speed;
+    const lead = (this.radar?.alive ? 0.85 : 0.55) * rand(0.7, 1.15);
+    const spread = (this.radar?.alive ? 6 : 12);
+    const tx = p.x + p.vx * tt * lead + rand(-spread, spread), tz = p.z + p.vz * tt * lead + rand(-spread, spread);
+    const a = angleTo(from.x, from.z, tx, tz);
+    this.fire({ kind, team: 'enemy', x: from.x, y, z: from.z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, life: Math.min(2.4, tt * 1.25 + 0.25), dmg, y0: y, y1: ALT, dur: Math.max(0.2, tt) });
+    if (Math.random() < 0.5) this.audio.enemyShot(this.vol(from.x, from.z) * 0.7);
+  }
+
+  explode(x: number, y: number, z: number, radius: number, dmg: number, byPlayer: boolean) {
+    const ground = heightAt(x, z);
+    const wet = ground < 0 && !this.entities.some((e) => e.alive && (e.ship || e.kind === 'shipyard') && e.hitTest(x, z, 0));
+    this.particles.explosion(x, Math.max(y, 0.5), z, 1.1, wet);
+    this.audio.explosion(1.1, this.vol(x, z));
+    this.ambient.scare(x, z, 80);
+    this.shake(0.5);
+    for (const e of this.entities) {
+      if (!e.alive || e.air || e.team === 'friend') continue;
+      if (e.hitTest(x, z, radius * 0.5)) e.damage(dmg, 'bomb', byPlayer);
+      else if (e.hitTest(x, z, radius)) e.damage(dmg * 0.45, 'blast', byPlayer);
+    }
+  }
+
+  private updateProjectiles(dt: number) {
+    const pl = this.player;
+    for (const p of this.projs) {
+      if (p.dead) continue;
+      p.life -= dt; p.t += dt;
+      switch (p.kind) {
+        case 'bomb':
+        case 'abomb': {
+          p.vy -= 70 * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+          if (p.kind === 'bomb') {
+            const ground = Math.max(0, heightAt(p.x, p.z));
+            const deck = p.y < 10 && this.entities.some((e) => e.alive && e.ship && e.hitTest(p.x, p.z, 1));
+            if (p.y <= ground + 0.5 || deck) { p.dead = true; this.explode(p.x, p.y, p.z, 24, p.dmg, true); }
+          } else {
+            if (p.y <= 13.5 && this.carrier.hitTest(p.x, p.z, 0)) {
+              p.dead = true;
+              this.carrier.damage(p.dmg, 'blast', false);
+              this.particles.explosion(p.x, 13, p.z, 1.3);
+              this.audio.explosion(1.2, this.vol(p.x, p.z));
+            } else if (p.y <= 0) { p.dead = true; this.particles.splash(p.x, p.z, 1.3); this.audio.splash(this.vol(p.x, p.z)); }
+          }
+          break;
+        }
+        case 'missile': {
+          const sp = Math.hypot(p.vx, p.vz);
+          let h = Math.atan2(p.vx, p.vz);
+          if (pl.targetable) {
+            const want = angleTo(p.x, p.z, pl.x, pl.z);
+            let d = want - h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+            h += clamp(d, -1.7 * dt, 1.7 * dt);
+          }
+          const ns = Math.min(p.speed ?? 135, sp + 120 * dt);
+          p.vx = Math.sin(h) * ns; p.vz = Math.cos(h) * ns;
+          p.x += p.vx * dt; p.z += p.vz * dt;
+          p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
+          if (Math.random() < dt * 40) this.particles.trail(p.x, p.y, p.z, 0xe0e0e0, 1.4);
+          if (pl.targetable && dist(p.x, p.z, pl.x, pl.z) < 6) { p.dead = true; pl.damage(p.dmg); this.particles.explosion(p.x, p.y, p.z, 0.6); }
+          else if (p.life <= 0) { p.dead = true; this.particles.explosion(p.x, p.y, p.z, 0.4); }
+          break;
+        }
+        case 'bshell': {
+          p.x += p.vx * dt; p.z += p.vz * dt;
+          const s = clamp(p.t / p.dur, 0, 1);
+          p.y = lerp(p.y0, p.y1, s) + (p.arc ?? 0) * 4 * s * (1 - s);
+          if (p.life <= 0) {
+            p.dead = true;
+            if (this.carrier.hitTest(p.tx!, p.tz!, 0)) {
+              this.carrier.damage(p.dmg, 'blast', false);
+              this.particles.explosion(p.tx!, 14, p.tz!, 1.8);
+              this.audio.explosion(1.6, this.vol(p.tx!, p.tz!));
+              this.shake(0.4);
+            } else { this.particles.splash(p.tx!, p.tz!, 2.2); this.audio.splash(this.vol(p.tx!, p.tz!)); }
+          }
+          break;
+        }
+        default: {
+          p.x += p.vx * dt; p.z += p.vz * dt;
+          p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
+          if (p.team === 'player') {
+            for (const e of this.entities) {
+              if (!e.alive || e.team === 'friend') continue;
+              if (e.hitTest(p.x, p.z, 1.5)) {
+                p.dead = true;
+                e.damage(p.dmg, 'bullet', true);
+                if (!e.bombOnly) this.particles.sparks(p.x, e.air ? e.y : Math.max(e.y + 3, p.y), p.z, 3);
+                break;
+              }
+            }
+            if (!p.dead && p.y < heightAt(p.x, p.z) + 1) {
+              p.dead = true;
+              this.particles.smokePuff(p.x, p.y, p.z, 1.2, 0.2, 3, 0.6);
+            }
+            if (!p.dead && p.life <= 0 && heightAt(p.x, p.z) < 0 && Math.random() < 0.3) this.particles.wake(p.x, p.z, 1.2);
+          } else if (p.team === 'friend') {
+            for (const e of this.entities) {
+              if (!e.alive || !e.air || e.team !== 'enemy') continue;
+              if (e.hitTest(p.x, p.z, 2)) { p.dead = true; e.damage(p.dmg, 'bullet', false); this.particles.sparks(p.x, e.y, p.z, 2); break; }
+            }
+          } else {
+            if (pl.targetable && p.t > 0.08 && dist(p.x, p.z, pl.x, pl.z) < 6.5) {
+              p.dead = true;
+              pl.damage(p.dmg);
+            } else if (p.life <= 0 && p.kind === 'flak') {
+              this.particles.smokePuff(p.x, p.y, p.z, 2.5, 0.85, 0, 1.2);
+              this.particles.flash(p.x, p.y, p.z, 3, 0xffa040);
+              this.audio.flak(this.vol(p.x, p.z) * 0.5);
+            }
+          }
+        }
+      }
+      if (p.life <= 0) p.dead = true;
+    }
+    this.projs = this.projs.filter((p) => !p.dead);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events
+
+  addScore(n: number, x: number, y: number, z: number, label?: string) {
+    this.score = Math.max(0, this.score + n);
+    this.hud.float(x, y, z, `${label ? label + ' ' : ''}${n > 0 ? '+' : ''}${n}`, n < 0 ? 'bad' : '');
+    if (this.bonusAt.length && this.score >= this.bonusAt[0]) {
+      this.bonusAt.shift();
+      this.lives++;
+      this.hud.bigMessage('BONUS GUNSHIP', 'good', 2.5);
+      this.audio.pickup();
+      this.comms.say('control', 'Kestrel, a replacement airframe just arrived on deck. You have another life.', 1);
+    }
+  }
+
+  onDestroyed(e: Entity, byPlayer: boolean) {
+    if (this.state !== 'playing') return;
+    if (byPlayer && e.score) this.addScore(e.score, e.x, e.y + 12, e.z);
+    if (byPlayer) this.sim.onPlayerKill(e);
+    if (e.air) { this.ambient.scare(e.x, e.z, 40); }
+    switch (e.kind) {
+      case 'factory': {
+        this.stats.factories++;
+        const left = this.factories.filter((f) => f.alive).length;
+        this.comms.ticker(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED — ${left} remaining`, 'good');
+        this.hud.bigMessage(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED`, 'good');
+        this.ambient.scare(e.x, e.z, 200);
+        if (left === 0) { this.startVictory(); return; }
+        this.comms.say('pilot', ['Foundry is down!', 'Direct hit, the foundry is burning!', 'Target destroyed. Scratch one foundry.'], 1);
+        this.comms.say('control', left === 1 ? 'Outstanding, Kestrel. One foundry left. Finish it.' : `Confirmed kill on ${(e as Factory).island.name}. ${left} foundries remain.`, 1);
+        if (left === 3) this.comms.say('enemy', 'Attention Meridian. Every foundry you burn will be rebuilt twice over.', 1);
+        break;
+      }
+      case 'freighter':
+        this.stats.convoys++;
+        this.comms.ticker(`Combine freighter sunk${(e as any).to === 'shipyard' ? ' — drydock deliveries delayed' : ''}`, 'good');
+        this.comms.say('pilot', ['Freighter going down.', 'Convoy ship sunk.', 'That cargo is feeding the fish now.'], 0, 'convoy', 15);
+        break;
+      case 'jet':
+      case 'bomber':
+        if (byPlayer) this.stats.aircraft++;
+        this.comms.ticker(`${e.label} shot down${byPlayer ? '' : ' by Meridian point defense'}`, 'good');
+        if (byPlayer) this.comms.say('pilot', e.kind === 'bomber' ? ['Bomber down!', 'Splash one heavy!'] : ['Splash one bandit!', 'Fighter down!', 'Got him!'], 0, 'air', 10);
+        break;
+      case 'battleship':
+        this.stats.battleships++;
+        this.sim.battleshipSunk();
+        this.hud.bigMessage(`${e.label.toUpperCase()} SUNK`, 'good', 4);
+        this.comms.ticker(`${e.label.toUpperCase()} SUNK — the dreadnought is going down`, 'good');
+        this.comms.say('control', 'The Leviathan is going down! Magnificent work, Kestrel!', 2);
+        this.comms.say('enemy', 'This changes nothing. The drydock is already laying a new keel.', 1);
+        break;
+      case 'hangar':
+        this.comms.ticker('GULLREST AIRBASE DESTROYED — Combine air power grounded', 'good');
+        this.hud.bigMessage('AIRBASE DESTROYED', 'good');
+        this.comms.say('control', 'Gullrest airbase is out of action. No more fighters or bombers from there. Nice flying.', 1);
+        break;
+      case 'radar':
+        this.comms.ticker('Tern Rock radar destroyed — Combine gunners are flying blind', 'good');
+        this.comms.say('control', 'Radar is down. Their gunners will be a lot less accurate now.', 1);
+        break;
+      case 'house':
+      case 'fishing':
+        if (byPlayer) {
+          this.stats.civilians++;
+          this.comms.ticker(`Civilian ${e.kind === 'house' ? 'home' : 'fishing boat'} hit on the Reach — the islanders are watching`, 'alert');
+          this.comms.say('control', ['Kestrel, check your fire! Those are civilians!', 'Watch your aim, that was a civilian target.'], 1, 'civ', 15);
+        }
+        break;
+      case 'carrier':
+        this.startDefeat('carrier');
+        break;
+      default:
+        if (byPlayer && !e.air && e.team === 'enemy') this.stats.ground++;
+    }
+  }
+
+  onLanded() {
+    if (this.state === 'victory' && this.cine && this.cine.landedAt < 0) this.cine.landedAt = this.cine.t;
+  }
+
+  onPlayerDied() {
+    if (this.state !== 'playing') return;
+    this.lives--;
+    this.stats.deaths++;
+    if (this.lives <= 0) { this.startDefeat('lives'); return; }
+    this.respawnT = 3.2;
+    this.comms.ticker(`Kestrel down — ${this.lives} gunship${this.lives > 1 ? 's' : ''} remaining`, 'alert');
+  }
+
+  vol(x: number, z: number) { return distVol(dist(this.camTarget.x, this.camTarget.z, x, z), 1000); }
+  shake(n: number) { this.shakeAmt = Math.min(2.5, this.shakeAmt + n); }
+
+  // ---------------------------------------------------------------------------
+  // Flow
+
+  startIntro() {
+    this.audio.init();
+    this.audio.setMusicVol(this.settings.music);
+    this.state = 'intro';
+    this.cine = { t: 0, phase: -1, kind: 'intro', landedAt: -1, fw: 0, flotilla: [] };
+    this.audio.music?.play('menu');
+    this.hud.show(false);
+    document.body.classList.add('cinematic', 'intro');
+    this.env.time = 0.3;
+  }
+
+  startPlaying() {
+    this.comms.stopAll();
+    this.state = 'playing';
+    this.cine = null;
+    document.body.classList.remove('cinematic', 'intro');
+    this.hud.show(true);
+    this.audio.startRotor();
+    this.audio.music?.play('game');
+    this.player.respawn();
+    this.comms.ticker('Operation Tidebreaker is under way', 'good');
+    this.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 1);
+    this.comms.say('pilot', 'Copy, Meridian. Kestrel lifting.', 1);
+    this.hud.bigMessage('DESTROY THE SIX FOUNDRIES', 'info', 4);
+  }
+
+  togglePause() {
+    if (this.state === 'playing') {
+      this.state = 'paused';
+      document.getElementById('pause')!.classList.add('show');
+      this.audio.setRotor(0, 0);
+      if (this.comms.speechOk) speechSynthesis.pause();
+      this.audio.ctx?.suspend();
+    } else if (this.state === 'paused') {
+      this.state = 'playing';
+      document.getElementById('pause')!.classList.remove('show');
+      if (this.comms.speechOk) speechSynthesis.resume();
+      this.audio.ctx?.resume();
+    }
+  }
+
+  startVictory() {
+    this.state = 'victory';
+    this.cine = { t: 0, phase: 0, kind: 'victory', landedAt: -1, fw: 0, flotilla: [] };
+    this.timeScale = 0.3;
+    this.comms.stopAll();
+    this.hud.bigMessage('ALL FOUNDRIES DESTROYED', 'good', 5);
+    this.comms.ticker('THE CINDER COMBINE HAS COLLAPSED — the Reach is free', 'good');
+    this.audio.explosion(3, 1);
+    this.shake(2);
+  }
+
+  startDefeat(reason: 'carrier' | 'lives') {
+    if (this.state === 'defeat') return;
+    this.state = 'defeat';
+    this.cine = { t: 0, phase: 0, kind: reason, landedAt: -1, fw: 0, flotilla: [] };
+    this.comms.stopAll();
+    this.audio.setRotor(0, 0);
+    this.audio.music?.play('defeat');
+    document.body.classList.add('cinematic');
+    if (reason === 'carrier') {
+      this.hud.bigMessage('THE MERIDIAN IS LOST', 'alert', 6);
+      this.comms.say('control', 'All hands, abandon ship. Abandon ship.', 2);
+      this.comms.say('enemy', 'The Reach belongs to the Combine. It always will.', 1);
+    } else {
+      this.hud.bigMessage('NO GUNSHIPS REMAIN', 'alert', 6);
+      this.comms.say('control', 'Kestrel is down. We have no more aircraft. Meridian is withdrawing.', 2);
+      this.comms.say('enemy', 'Run home, Meridian. The Leviathan will find you anyway.', 1);
+    }
+  }
+
+  rank(victory: boolean) {
+    const s = this.score + (victory ? 20000 : 0) - this.stats.civilians * 2000;
+    if (!victory) return s > 15000 ? 'Lieutenant (Mission Failed)' : 'Ensign (Mission Failed)';
+    if (s > 70000 && this.stats.civilians === 0) return 'Wing Commander — Hero of the Reach';
+    if (s > 50000) return 'Commander';
+    if (s > 35000) return 'Lieutenant Commander';
+    return 'Lieutenant';
+  }
+
+  debrief(victory: boolean) {
+    const el = document.getElementById('debrief')!;
+    const best = Number(store.get('tidebreaker.best', '0') || 0);
+    const isBest = this.score > best;
+    if (isBest) store.set('tidebreaker.best', String(this.score));
+    const s = this.stats;
+    const row = (k: string, v: string | number) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+    el.querySelector('.db-title')!.textContent = victory ? 'OPERATION TIDEBREAKER — VICTORY' : 'OPERATION TIDEBREAKER — FAILED';
+    el.querySelector('.db-sub')!.textContent = victory
+      ? 'The foundries are silent. Fishing boats are back on the water, and for the first time in two years the Reach sleeps without the glow of the furnaces.'
+      : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.';
+    el.querySelector('.db-stats')!.innerHTML = `<table>
+      ${row('Mission time', fmtTime(this.time))}
+      ${row('Difficulty', this.diff.name)}
+      ${row('Foundries destroyed', `${s.factories} / 6`)}
+      ${row('Dreadnoughts sunk', s.battleships)}
+      ${row('Convoy ships sunk', s.convoys)}
+      ${row('Aircraft downed', s.aircraft)}
+      ${row('Ground & naval units destroyed', s.ground)}
+      ${row('Bombs dropped', s.bombs)}
+      ${row('Gunships lost', s.deaths)}
+      ${row('Civilian targets hit', s.civilians)}
+      ${row('Meridian hull', `${Math.max(0, Math.round(this.carrier.hp))}%`)}
+      </table>
+      <div class="db-score">SCORE ${this.score.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
+      <div class="db-rank">RANK: ${this.rank(victory)}</div>`;
+    el.classList.add('show');
+    el.classList.toggle('victory', victory);
+    this.hud.show(false);
+    this.onDebrief?.();
+  }
+
+  backToMenu() {
+    document.getElementById('debrief')!.classList.remove('show');
+    document.getElementById('pause')!.classList.remove('show');
+    document.body.classList.remove('cinematic');
+    this.comms.stopAll();
+    this.comms.clearTicker();
+    this.audio.ctx?.resume();
+    this.audio.setRotor(0, 0);
+    this.state = 'menu';
+    this.buildMission();
+    this.hud.show(false);
+    this.audio.music?.play('menu');
+    this.onMenu?.();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main loop
+
+  update(rawDt: number) {
+    const inp = this.input;
+    inp.pollGamepad();
+    this.clock += rawDt;
+    if (inp.hit('KeyM')) this.audio.setMuted(!this.audio.muted);
+    if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused')) this.togglePause();
+    if (inp.hit('KeyC') && this.state === 'playing') { this.settings.camera = this.settings.camera === 'chase' ? 'tactical' : 'chase'; this.saveSettings(); }
+    if (this.state === 'paused') { this.render(); inp.endFrame(); return; }
+
+    const dt = rawDt * this.timeScale;
+    if (this.state === 'playing' || this.state === 'victory' || this.state === 'defeat') this.time += this.state === 'playing' ? dt : 0;
+
+    this.env.update(dt, this.camTarget);
+    setNightLevel(this.env.night);
+    this.water.update(this.clock);
+
+    // entities
+    const live = this.state !== 'menu';
+    for (const e of this.entities) if (!e.remove) {
+      if (!live && (e.kind === 'freighter' || e.air)) continue;
+      e.update(dt);
+    }
+    for (const e of this.entities) if (e.remove) e.dispose();
+    this.entities = this.entities.filter((e) => !e.remove);
+
+    if (this.state === 'playing') {
+      this.sim.update(dt);
+      this.player.update(dt, inp);
+      if (this.respawnT > 0) {
+        this.respawnT -= dt;
+        if (this.respawnT <= 0) {
+          this.player.respawn();
+          this.comms.say('control', ['Replacement gunship is on deck, Kestrel. Get back out there.', 'New bird is fuelled and ready. Try to bring this one back.'], 1);
+        }
+      }
+      // music intensity
+      const p = this.player;
+      let threat = 0;
+      for (const e of this.entities) if (e.alive && e.team === 'enemy' && !e.structure && e.distTo(p.x, p.z) < 320) threat++;
+      const intensity = this.sim.battleship?.alive ? 3 : threat > 3 ? 2 : threat > 0 || this.time > 30 ? 1 : 0;
+      if (intensity === 3) this.audio.music?.play('alarm');
+      else { this.audio.music?.play('game'); if (this.audio.music) this.audio.music.intensity = intensity; }
+      this.audio.setRotor(p.state === 'dead' ? 0 : p.state === 'landed' ? 0.5 : 1, p.speed / 96);
+      if (this.env.night > 0.6 && !(this as any)._nightAnnounced) { (this as any)._nightAnnounced = true; this.comms.ticker('Nightfall over the Reach — searchlight engaged', 'info'); }
+      if (this.env.night < 0.3) (this as any)._nightAnnounced = false;
+    } else if (this.state === 'victory' || this.state === 'defeat' || this.state === 'intro') {
+      this.player.update(dt, null);
+      this.updateCinematic(rawDt);
+    } else {
+      this.player.update(dt, null);
+    }
+
+    this.updateProjectiles(dt);
+    this.projRenderer.render(this.projs);
+    this.particles.update(dt);
+    this.ambient.update(dt);
+    this.audio.update(dt);
+    this.comms.update(rawDt, () => this.idleLine());
+    if (this.state !== 'menu' && this.state !== 'intro') this.hud.update(rawDt);
+    this.updateCamera(rawDt);
+    this.render();
+    inp.endFrame();
+  }
+
+  idleLine() {
+    const r = Math.random();
+    if (this.state !== 'playing') return pick(FLAVOR);
+    if (r < 0.25) return `Foundries operational: ${this.factories.filter((f) => f.alive).length} of 6`;
+    if (r < 0.4 && this.sim.building) return `Drydock watch: Leviathan estimated ${Math.floor(this.sim.progress)}% complete`;
+    if (r < 0.5) return `Convoys at sea: ${this.entities.filter((e) => e.kind === 'freighter').length}`;
+    return pick(FLAVOR);
+  }
+
+  private render() {
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateCamera(dt: number) {
+    const p = this.player;
+    if (this.state === 'menu') {
+      const a = this.clock * 0.05;
+      this.camPos.set(Math.sin(a) * 1000, 520, 150 + Math.cos(a) * 1000);
+      this.camTarget.set(0, 0, 150);
+    } else if (this.state === 'playing' || this.state === 'paused') {
+      const lead = 0.55;
+      const tx = p.x + p.vx * lead, tz = p.z + p.vz * lead;
+      this.camTarget.lerp(new THREE.Vector3(tx, 0, tz), 1 - Math.exp(-dt * 4));
+      if (this.settings.camera === 'chase') {
+        const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+        const want = new THREE.Vector3(p.x - fx * 110 * this.zoom, 110 * this.zoom, p.z - fz * 110 * this.zoom);
+        this.camPos.lerp(want, 1 - Math.exp(-dt * 3));
+        this.camTarget.set(p.x + fx * 70, 0, p.z + fz * 70);
+      } else {
+        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom, this.camTarget.z + 140 * this.zoom);
+        this.camPos.lerp(want, 1 - Math.exp(-dt * 6));
+      }
+    }
+    // cinematic modes set camPos/camTarget themselves
+    this.camera.position.copy(this.camPos);
+    if (this.shakeAmt > 0) {
+      this.camera.position.x += rand(-1, 1) * this.shakeAmt * 3;
+      this.camera.position.y += rand(-1, 1) * this.shakeAmt * 3;
+      this.shakeAmt = Math.max(0, this.shakeAmt - dt * 3);
+    }
+    this.camera.lookAt(this.camTarget);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cinematics: intro briefing, victory sequence, defeat
+
+  private updateCinematic(dt: number) {
+    const c = this.cine!;
+    c.t += dt;
+    if (c.kind === 'intro') return this.introCine(dt);
+    if (c.kind === 'victory') return this.victoryCine(dt);
+    return this.defeatCine(dt);
+  }
+
+  private introShots = [
+    { from: [-1400, 420, 1400], to: [-200, 260, 400], look: [0, 0, -100], text: 'The Cinder Reach. Fourteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night.' },
+    { from: [260, 140, 520], to: [140, 110, 300], look: [0, 10, 220], text: 'At the Anvil drydock, the Combine is assembling the Leviathan: a dreadnought built to break our blockade.' },
+    { from: [500, 160, 700], to: [-500, 160, 700], look: [0, 0, 400], text: 'Six foundries feed it. Their convoys trade steel between the islands. Every ship you sink slows them down.' },
+    { from: [220, 90, 1650], to: [120, 70, 1450], look: [0, 14, 1360], text: 'You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting.' },
+  ];
+
+  private introCine(_dt: number) {
+    const c = this.cine!;
+    const shotLen = 8.5;
+    const idx = Math.floor(c.t / shotLen);
+    if (this.input.hit('Space', 'Enter', 'Escape') || idx >= this.introShots.length) { this.startPlaying(); return; }
+    const shot = this.introShots[idx];
+    if (shot.look[2] === 220) shot.look = [this.shipyard.x, 10, this.shipyard.z];
+    if (idx !== c.phase) {
+      c.phase = idx;
+      this.comms.stopAll();
+      this.comms.say('narrator', shot.text, 2);
+      if (idx === 2) { const f = this.factories[1]; shot.look = [f.x, 0, f.z]; shot.from = [f.x + 260, 170, f.z + 260]; shot.to = [f.x - 200, 150, f.z + 220]; }
+    }
+    const s = (c.t - idx * shotLen) / shotLen;
+    const e = s * s * (3 - 2 * s);
+    this.camPos.set(lerp(shot.from[0], shot.to[0], e), lerp(shot.from[1], shot.to[1], e), lerp(shot.from[2], shot.to[2], e));
+    this.camTarget.set(shot.look[0], shot.look[1], shot.look[2]);
+  }
+
+  private victoryCine(dt: number) {
+    const c = this.cine!;
+    const p = this.player;
+    // phase 0: slow-motion finale on the last foundry
+    if (c.phase === 0) {
+      this.camTarget.lerp(new THREE.Vector3(p.x, 0, p.z), dt * 2);
+      this.camPos.lerp(new THREE.Vector3(p.x + 120, 160, p.z + 150), dt * 1.2);
+      if (c.t > 2.6) {
+        c.phase = 1;
+        this.timeScale = 1;
+        this.audio.music?.play('victory');
+        document.body.classList.add('cinematic');
+        this.hud.show(false);
+        this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
+        this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
+        this.env.frozen = true;
+        p.autoTarget = PAD.clone();
+        if (p.state === 'dead' || p.state === 'crashing') { p.respawn(); c.landedAt = c.t; }
+        else if (p.state === 'landed') c.landedAt = c.t;
+        else p.state = 'auto';
+        this.audio.startRotor();
+      }
+      return;
+    }
+    // dusk falls over the bay
+    this.env.time = lerp(this.env.time, 0.8, 1 - Math.exp(-dt * 0.35));
+    // phase 1: remaining Combine units surrender / scuttle one by one
+    if (Math.random() < dt * 4) {
+      const foes = this.entities.filter((e) => e.alive && e.team === 'enemy' && !e.air && e.kind !== 'shipyard' && e.kind !== 'factory');
+      if (foes.length) {
+        const e = pick(foes);
+        e.damage(9999, 'blast', false);
+      }
+    }
+    for (const e of this.entities) if (e.air && e.alive) (e as any).leaving = true;
+    this.audio.setRotor(p.state === 'landed' ? 0.3 : 0.8, p.speed / 96);
+    if (c.landedAt < 0) {
+      // follow the gunship home with a sweeping camera
+      const a = c.t * 0.15;
+      this.camTarget.lerp(new THREE.Vector3(p.x, ALT, p.z), dt * 2);
+      this.camPos.lerp(new THREE.Vector3(p.x + Math.sin(a) * 140, 70, p.z + Math.cos(a) * 140), dt * 1.5);
+      if (c.t > 45) { p.respawn(); p.state = 'landed'; c.landedAt = c.t; }
+      return;
+    }
+    const since = c.t - c.landedAt;
+    if (c.phase === 1) {
+      c.phase = 2;
+      for (const cr of this.carrier.crew) cr.userData.cheer = true;
+      this.comms.say('admiral', 'This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight.', 2);
+      this.comms.ticker('Islanders light bonfires on every beach of the Reach', 'good');
+      this.comms.ticker('Fishing fleet sets out to greet the Meridian', 'good');
+      // fishing flotilla sails out to the carrier
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const b = new FishingBoat(this, CARRIER_POS.x + Math.cos(a) * 160, CARRIER_POS.z + Math.sin(a) * 200);
+        b.ax = CARRIER_POS.x; b.az = CARRIER_POS.z; b.r = rand(110, 170); b.ang = a; b.speedA = 0.1;
+        this.add(b);
+      }
+    }
+    // fireworks
+    c.fw -= dt;
+    if (c.fw <= 0 && since < 60) {
+      c.fw = rand(0.35, 0.9);
+      const x = CARRIER_POS.x + rand(-80, 80), z = CARRIER_POS.z + rand(-140, 140), y = rand(90, 150);
+      this.particles.firework(x, y, z);
+      this.audio.firework(0.8);
+    }
+    // orbiting camera around the carrier at dusk
+    const a = since * 0.09 + 0.6;
+    const r = 260 - Math.min(80, since * 4);
+    this.camTarget.lerp(new THREE.Vector3(CARRIER_POS.x, 40, CARRIER_POS.z), dt * 1.2);
+    this.camPos.lerp(new THREE.Vector3(CARRIER_POS.x + Math.sin(a) * r, 60 + Math.sin(since * 0.2) * 20, CARRIER_POS.z + Math.cos(a) * r), dt * 1.2);
+    if (since > 16 && c.phase === 2) { c.phase = 3; this.debrief(true); }
+  }
+
+  private defeatCine(dt: number) {
+    const c = this.cine!;
+    if (c.kind === 'carrier') {
+      this.carrier.sinkT = Math.min(1.6, this.carrier.sinkT + dt * 0.08);
+      if (Math.random() < dt * 8) this.particles.fire(CARRIER_POS.x + rand(-20, 20), 10, CARRIER_POS.z + rand(-80, 80), 3);
+      if (Math.random() < dt * 4) this.particles.smokePuff(CARRIER_POS.x + rand(-20, 20), 12, CARRIER_POS.z + rand(-80, 80), 6, 0.95, 10, 4);
+      const a = c.t * 0.07;
+      this.camTarget.lerp(new THREE.Vector3(CARRIER_POS.x, 5, CARRIER_POS.z), dt * 1.5);
+      this.camPos.lerp(new THREE.Vector3(CARRIER_POS.x + Math.sin(a) * 300, 90, CARRIER_POS.z + Math.cos(a) * 300), dt);
+    } else {
+      const p = this.player;
+      this.camTarget.lerp(new THREE.Vector3(p.x, 0, p.z), dt);
+      this.camPos.lerp(new THREE.Vector3(p.x + Math.sin(c.t * 0.1) * 200, 150, p.z + Math.cos(c.t * 0.1) * 200), dt * 0.8);
+    }
+    if (c.t > 10 && c.phase === 0) { c.phase = 1; this.debrief(false); }
+  }
+}
+
+export { makeFishingBoat, findLandSpot };
+export type { Island };

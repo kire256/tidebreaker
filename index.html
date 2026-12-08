@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tidebreaker — Raid on the Cinder Reach</title>
+  <meta name="claude:search" content="A 3D helicopter raid game playable in the browser. Fly a gunship off an aircraft carrier over a low-poly island archipelago, bomb enemy foundries, sink supply convoys and stop a dreadnought before it reaches your carrier. Arcade shoot-em-up with a living island economy, synthesized music and radio voice-overs." />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="hud" class="hidden">
+    <div id="hud-left" class="panel">
+      <div class="row"><span class="lbl">GUNSHIPS</span><span id="lives"></span></div>
+      <div class="row"><span class="lbl">HULL</span><div class="bar"><div id="hp-fill"></div></div></div>
+      <div class="row"><span class="lbl">BOMBS</span><span id="bombs"></span></div>
+      <div class="row"><span class="lbl">SCORE</span><span id="score">0</span></div>
+    </div>
+    <div id="hud-top" class="panel">
+      <div class="row center"><span class="lbl">FOUNDRIES</span><span id="foundries"></span><span id="clock">0:00</span></div>
+      <div class="row"><span class="lbl">MERIDIAN</span><div class="bar wide" id="carrier-bar"><div id="carrier-fill"></div></div></div>
+      <div class="row"><div class="bar wide lev" id="lev-bar"><div id="lev-fill"></div><span id="lev-label">LEVIATHAN</span></div></div>
+    </div>
+    <canvas id="minimap"></canvas>
+    <div id="status-line"></div>
+    <div id="missile-warn">MISSILE</div>
+    <div id="rtb-arrow">➤<span>MERIDIAN</span></div>
+    <div id="vignette"></div>
+  </div>
+  <div id="floats"></div>
+  <div id="bigmsg"></div>
+  <div id="subtitle"></div>
+  <div id="ticker"><div id="ticker-label">REACH WIRE</div><div id="ticker-window"><div id="ticker-strip"></div></div></div>
+  <div id="bars"><div class="top"></div><div class="bottom"></div></div>
+  <div id="skip-hint">Press SPACE to skip briefing</div>
+
+  <div id="menu" class="show">
+    <div class="menu-inner">
+      <h1>TIDEBREAKER</h1>
+      <h2>RAID ON THE CINDER REACH</h2>
+      <p class="story">The Cinder Combine has seized the islands of the Reach. Six foundries pour steel into the <b>Leviathan</b>, a dreadnought taking shape in the Anvil drydock. When it sails, it will come for the carrier <b>Meridian</b>, the last thing standing between the Combine and the open sea.<br><br>You are <b>Kestrel</b>, the Meridian's only gunship pilot. Burn the foundries. Sink the convoys. Keep the Meridian afloat.</p>
+      <div class="opts">
+        <label>Difficulty
+          <select id="opt-diff"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="ace">Ace</option></select>
+        </label>
+        <label>Controls
+          <select id="opt-ctrl"><option value="classic">Classic (rotate + thrust)</option><option value="direct">Direct (move where you point)</option></select>
+        </label>
+        <label>Voice-overs <input type="checkbox" id="opt-voice" /></label>
+        <label>Music <input type="range" id="opt-music" min="0" max="1" step="0.05" /></label>
+      </div>
+      <button id="btn-start">LAUNCH</button>
+      <div class="howto">
+        <div><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift</div>
+        <div><b>Land</b> slow down over the Meridian's deck to rearm and repair · <b>Camera</b> C · <b>Zoom</b> mouse wheel · <b>Pause</b> P/Esc · <b>Mute</b> M · gamepad supported</div>
+        <div class="tip">Factories only fall to bombs. Sinking convoys and bombing the drydock slows the Leviathan. The airbase and radar are optional targets that make the bay safer.</div>
+      </div>
+      <div class="best" id="best"></div>
+    </div>
+  </div>
+
+  <div id="pause"><div class="menu-inner small"><h2>PAUSED</h2><button id="btn-resume">RESUME</button><button id="btn-quit" class="ghost">ABANDON MISSION</button></div></div>
+
+  <div id="debrief">
+    <div class="menu-inner">
+      <h2 class="db-title"></h2>
+      <p class="db-sub"></p>
+      <div class="db-stats"></div>
+      <button id="btn-again">FLY AGAIN</button>
+      <div class="credits"><div class="roll">
+        <h3>TIDEBREAKER</h3>
+        <p>An original game in the tradition of 1980s helicopter raid classics</p>
+        <h4>Cast</h4><p>Kestrel · Meridian Control · Admiral Halvorsen · Magnate Orsolya Vex (unseen)</p>
+        <h4>World</h4><p>The fourteen islands of the Cinder Reach</p>
+        <h4>Engine</h4><p>three.js · Web Audio · Web Speech</p>
+        <h4>Music &amp; sound</h4><p>Synthesized live in your browser</p>
+        <h4>Thanks</h4><p>To the fishermen of Heron Bank, who kept the lights on</p>
+      </div></div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

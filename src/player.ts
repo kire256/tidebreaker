@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import type { Game } from './game';
+import type { Input } from './input';
+import { makeGunship } from './models';
+import { ALT, CARRIER_POS, DECK_Y, PLAY_HALF, heightAt } from './world';
+import { clamp, lerp, rand, turnToward, wrapAngle, angleTo, dist } from './util';
+
+export type PlayerState = 'flying' | 'landing' | 'landed' | 'crashing' | 'dead' | 'auto';
+
+export const PAD = new THREE.Vector2(CARRIER_POS.x, CARRIER_POS.z - 20);
+
+export class Player {
+  obj: THREE.Group;
+  x = PAD.x; z = PAD.y; vx = 0; vz = 0;
+  heading = Math.PI;
+  alt = DECK_Y + 3;
+  hp = 100; maxHp = 100;
+  bombs = 9; maxBombs = 9;
+  state: PlayerState = 'landed';
+  gunCd = 0; bombCd = 0; side = 1;
+  invuln = 0;
+  roll = 0; pitch = 0;
+  crashT = 0;
+  rearmT = 0;
+  autoTarget: THREE.Vector2 | null = null;
+  light: THREE.SpotLight;
+  lowHpWarnT = 0;
+  constructor(private g: Game) {
+    this.obj = makeGunship();
+    this.obj.scale.setScalar(1.25);
+    this.obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; });
+    this.light = new THREE.SpotLight(0xfff2d0, 0, 260, 0.38, 0.5, 1.2);
+    this.light.position.set(0, -1, 5);
+    this.light.target.position.set(0, -30, 55);
+    this.obj.add(this.light, this.light.target);
+    g.scene.add(this.obj);
+  }
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  get targetable() { return (this.state === 'flying' || this.state === 'auto') && this.invuln <= 0 && this.g.state === 'playing'; }
+  get onDeck() { return Math.abs(this.x - CARRIER_POS.x) < 28 && Math.abs(this.z - CARRIER_POS.z) < 98; }
+
+  respawn() {
+    this.x = PAD.x; this.z = PAD.y; this.vx = this.vz = 0;
+    this.heading = Math.PI;
+    this.alt = DECK_Y + 3;
+    this.hp = this.maxHp;
+    this.bombs = this.maxBombs;
+    this.state = 'landed';
+    this.invuln = 2;
+    this.obj.visible = true;
+    this.obj.rotation.set(0, this.heading, 0);
+  }
+
+  update(dt: number, inp: Input | null) {
+    const g = this.g;
+    const ud = this.obj.userData;
+    this.invuln = Math.max(0, this.invuln - dt);
+    // rotor animation always
+    const rotorSpeed = this.state === 'dead' ? 0 : this.state === 'landed' && g.state !== 'playing' ? 14 : 30;
+    ud.rotor.rotation.y += dt * rotorSpeed;
+    ud.tail.rotation.x += dt * rotorSpeed * 1.5;
+
+    if (this.state === 'crashing') { this.updateCrash(dt); return; }
+    if (this.state === 'dead') return;
+
+    let thrust = 0, turn = 0, wantFire = false, wantBomb = false;
+    if (inp && this.state !== 'auto') {
+      wantFire = inp.fire; wantBomb = inp.bomb;
+      if (g.settings.controls === 'classic') {
+        thrust = clamp(inp.thrust, -1, 1); turn = clamp(inp.turn, -1, 1);
+        this.heading += turn * 2.7 * dt;
+        const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+        const acc = thrust > 0 ? 120 : 90;
+        this.vx += fx * thrust * acc * dt; this.vz += fz * thrust * acc * dt;
+      } else {
+        const mx = clamp(inp.moveX, -1, 1), mz = clamp(inp.moveZ, -1, 1);
+        const m = Math.hypot(mx, mz);
+        if (m > 0.1) {
+          const target = Math.atan2(mx, mz);
+          const before = this.heading;
+          this.heading = turnToward(this.heading, target, dt * 4.5);
+          turn = clamp(wrapAngle(this.heading - before) / (dt * 4.5), -1, 1);
+          this.vx += (mx / m) * Math.min(1, m) * 120 * dt;
+          this.vz += (mz / m) * Math.min(1, m) * 120 * dt;
+          thrust = Math.min(1, m);
+        }
+      }
+    } else if (this.state === 'auto' && this.autoTarget) {
+      const t = this.autoTarget;
+      const d = dist(this.x, this.z, t.x, t.y);
+      const target = angleTo(this.x, this.z, t.x, t.y);
+      this.heading = turnToward(this.heading, d < 8 ? Math.PI : target, dt * 1.8);
+      const want = clamp(d * 0.6, 0, 60);
+      const fx = Math.sin(target), fz = Math.cos(target);
+      this.vx = lerp(this.vx, fx * want, dt * 1.5); this.vz = lerp(this.vz, fz * want, dt * 1.5);
+      thrust = want / 60;
+      if (d < 3 && this.speed < 4) { this.state = 'landing'; }
+    }
+
+    // drag + speed cap
+    const drag = this.state === 'landed' ? 6 : 1.15;
+    this.vx *= Math.max(0, 1 - drag * dt); this.vz *= Math.max(0, 1 - drag * dt);
+    const sp = this.speed, max = 96;
+    if (sp > max) { this.vx *= max / sp; this.vz *= max / sp; }
+
+    if (this.state === 'landed') {
+      this.vx = this.vz = 0;
+      if (inp && g.state === 'playing' && (Math.abs(thrust) > 0.2 || (g.settings.controls === 'direct' && Math.hypot(inp.moveX, inp.moveZ) > 0.2))) {
+        this.state = 'flying';
+        g.audio.whoosh(0.6);
+      }
+      // rearm & repair
+      if (g.state === 'playing') {
+        this.rearmT -= dt;
+        if (this.rearmT <= 0 && (this.bombs < this.maxBombs || this.hp < this.maxHp)) {
+          this.rearmT = 0.22;
+          if (this.bombs < this.maxBombs) { this.bombs++; g.audio.rearm(); }
+          this.hp = Math.min(this.maxHp, this.hp + 6);
+          if (this.bombs === this.maxBombs && this.hp >= this.maxHp) g.comms.say('control', ['Kestrel, you are rearmed and refuelled. Good hunting.', 'Ordnance loaded. You are clear to lift.', 'Deck crew reports all green, Kestrel.'], 0, 'rearmed', 20);
+        }
+      }
+    } else {
+      this.x += this.vx * dt; this.z += this.vz * dt;
+      this.x = clamp(this.x, -PLAY_HALF, PLAY_HALF);
+      this.z = clamp(this.z, -PLAY_HALF, PLAY_HALF);
+    }
+
+    // landing on the carrier
+    if (this.state === 'flying' && this.onDeck && this.speed < 18 && Math.abs(thrust) < 0.1 && g.state === 'playing') {
+      this.state = 'landing';
+    }
+    if (this.state === 'landing') {
+      if (!this.onDeck) this.state = 'flying';
+      this.vx *= 1 - dt * 3; this.vz *= 1 - dt * 3;
+      this.alt = Math.max(DECK_Y + 3, this.alt - dt * 18);
+      if (inp && Math.abs(thrust) > 0.2) this.state = 'flying';
+      if (this.alt <= DECK_Y + 3.01) {
+        this.state = 'landed';
+        if (g.state === 'playing') {
+          g.comms.ticker('Kestrel on deck — rearming', 'good');
+          if (this.bombs < this.maxBombs) g.comms.say('control', ['Welcome back, Kestrel. Rearming now.', 'Good to see you, Kestrel. Deck crew is loading bombs.'], 0, 'land', 30);
+        }
+        g.onLanded();
+      }
+    } else if (this.state === 'flying' || this.state === 'auto') {
+      this.alt = lerp(this.alt, ALT, dt * 2);
+    }
+
+    // weapons
+    this.gunCd -= dt; this.bombCd -= dt;
+    const canShoot = this.state === 'flying' && g.state === 'playing';
+    if (canShoot && wantFire && this.gunCd <= 0) {
+      this.gunCd = 0.085;
+      this.side = -this.side;
+      const a = this.heading + rand(-0.03, 0.03);
+      const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+      const ox = Math.cos(this.heading) * this.side * 4.3, oz = -Math.sin(this.heading) * this.side * 4.3;
+      const sx = this.x + ox + fx * 3, sz = this.z + oz + fz * 3;
+      g.fire({ kind: 'bullet', team: 'player', x: sx, y: this.alt - 1, z: sz, vx: Math.sin(a) * 340 + this.vx * 0.5, vz: Math.cos(a) * 340 + this.vz * 0.5, life: 0.72, dmg: 3, y0: this.alt - 1, y1: 8, dur: 0.72 });
+      g.particles.flash(sx + fx * 2, this.alt - 1, sz + fz * 2, 1.6);
+      g.audio.gun(0.6);
+      g.stats.shots++;
+    }
+    if (canShoot && wantBomb) {
+      if (this.bombs > 0 && this.bombCd <= 0) {
+        this.bombCd = 0.3;
+        this.bombs--;
+        g.fire({ kind: 'bomb', team: 'player', x: this.x, y: this.alt - 3, z: this.z, vx: this.vx * 0.7, vy: -2, vz: this.vz * 0.7, life: 4, dmg: 34, y0: 0, y1: 0, dur: 0 });
+        g.audio.bombDrop();
+        g.stats.bombs++;
+        if (this.bombs === 0) g.comms.say('pilot', ['Winchester on bombs. Heading home.', 'Out of bombs, returning to Meridian.'], 0, 'nobombs', 30);
+      } else if (this.bombs === 0) g.hud.flashBombs();
+    }
+
+    // visual attitude
+    const fwdSpeed = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
+    const sideSpeed = this.vx * Math.cos(this.heading) - this.vz * Math.sin(this.heading);
+    this.pitch = lerp(this.pitch, clamp(fwdSpeed / 96, -0.5, 1) * 0.28 + thrust * 0.06, dt * 4);
+    this.roll = lerp(this.roll, clamp(-turn * 0.35 + sideSpeed / 200, -0.5, 0.5), dt * 4);
+    const bob = this.state === 'landed' ? 0 : Math.sin(g.time * 2.2) * 0.5;
+    this.obj.position.set(this.x, this.alt + bob, this.z);
+    this.obj.rotation.set(0, this.heading, 0);
+    ud.body.rotation.set(this.pitch, 0, this.roll);
+    this.obj.visible = this.invuln <= 0 || Math.floor(this.invuln * 10) % 2 === 0;
+
+    // downwash on water
+    const ground = heightAt(this.x, this.z);
+    if (this.state !== 'landed' && Math.random() < dt * 12) {
+      if (ground < 0 && !this.onDeck) g.particles.wake(this.x + rand(-10, 10), this.z + rand(-10, 10), 2.4);
+    }
+    // damage smoke
+    if (this.hp < 45 && Math.random() < dt * (12 - this.hp / 5)) g.particles.smokePuff(this.x, this.alt + 2, this.z, 1.6, 0.9, 3, 1.5);
+    if (this.hp < 30 && this.state === 'flying') {
+      this.lowHpWarnT -= dt;
+      if (this.lowHpWarnT <= 0) { this.lowHpWarnT = 1.2; g.audio.warn(); }
+    }
+    // searchlight at night
+    this.light.intensity = g.env.night * 900;
+  }
+
+  damage(amount: number) {
+    if (!this.targetable) return;
+    this.hp -= amount * this.g.diff.enemyDmg;
+    this.g.audio.hitPlayer();
+    this.g.hud.hurt();
+    this.g.shake(0.4);
+    this.g.particles.sparks(this.x, this.alt, this.z, 4);
+    if (this.hp < 35) this.g.comms.say('pilot', ['I am hit bad, need to get back to the boat!', 'Taking heavy damage!', 'Hull breach, losing hydraulics!'], 1, 'lowhp', 20);
+    if (this.hp <= 0) this.crash();
+  }
+
+  crash() {
+    this.hp = 0;
+    this.state = 'crashing';
+    this.crashT = 0;
+    this.g.comms.say('pilot', ['Mayday, mayday! Kestrel is going down!', 'I am going in! Mayday!'], 2);
+    this.g.particles.explosion(this.x, this.alt, this.z, 0.8);
+    this.g.audio.explosion(1, 1);
+  }
+
+  private updateCrash(dt: number) {
+    this.crashT += dt;
+    const ground = Math.max(0, heightAt(this.x, this.z));
+    this.alt -= dt * (10 + this.crashT * 20);
+    this.x += this.vx * dt * 0.5; this.z += this.vz * dt * 0.5;
+    this.heading += dt * 8;
+    this.obj.position.set(this.x, this.alt, this.z);
+    this.obj.rotation.set(0, this.heading, 0);
+    this.obj.userData.body.rotation.z += dt * 1.5;
+    if (Math.random() < dt * 40) this.g.particles.smokePuff(this.x, this.alt, this.z, 2, 0.95, 2, 2);
+    if (Math.random() < dt * 30) this.g.particles.fire(this.x, this.alt, this.z, 1.5);
+    if (this.alt <= ground + 1) {
+      this.state = 'dead';
+      this.obj.visible = false;
+      this.g.particles.explosion(this.x, ground + 1, this.z, 1.6, ground <= 0);
+      this.g.audio.explosion(1.6, 1);
+      this.g.shake(1);
+      this.g.onPlayerDied();
+    }
+  }
+}

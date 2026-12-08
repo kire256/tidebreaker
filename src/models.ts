@@ -1,0 +1,595 @@
+import * as THREE from 'three';
+
+// Procedural low-poly models. Everything here is original geometry built from primitives.
+
+const matCache = new Map<string, THREE.Material>();
+export function mat(color: number, opts: { emissive?: number; flat?: boolean; basic?: boolean; transparent?: number } = {}) {
+  const key = `${color}|${opts.emissive ?? ''}|${opts.basic ?? ''}|${opts.transparent ?? ''}`;
+  let m = matCache.get(key);
+  if (!m) {
+    if (opts.basic) m = new THREE.MeshBasicMaterial({ color, transparent: opts.transparent !== undefined, opacity: opts.transparent ?? 1, depthWrite: opts.transparent === undefined });
+    else m = new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: opts.emissive ?? 0, transparent: opts.transparent !== undefined, opacity: opts.transparent ?? 1 });
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+/** emissive "window" material that glows at night; intensity is driven globally */
+export const nightGlow = new THREE.MeshLambertMaterial({ color: 0x332a1a, emissive: 0xffb54a, emissiveIntensity: 0.1 });
+export const lampGlow = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+export function setNightLevel(n: number) {
+  nightGlow.emissiveIntensity = 0.1 + n * 1.4;
+  lampGlow.color.setRGB(0.4 + n * 0.6, 0.35 + n * 0.53, 0.25 + n * 0.38);
+}
+
+function box(w: number, h: number, d: number, color: number | THREE.Material, x = 0, y = 0, z = 0, shadow = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof color === 'number' ? mat(color) : color);
+  m.position.set(x, y, z);
+  m.castShadow = shadow; m.receiveShadow = shadow;
+  return m;
+}
+function cyl(rt: number, rb: number, h: number, color: number | THREE.Material, seg = 8, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), typeof color === 'number' ? mat(color) : color);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function cone(r: number, h: number, color: number, seg = 6, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat(color));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+// Palette
+const P = {
+  friendHull: 0x5d6b78, friendDeck: 0x3a3f45, friendAccent: 0xe8eef2, stripe: 0xf2c230,
+  heliBody: 0x4f6d5a, heliAccent: 0xf08a24, glass: 0x9fd8ff,
+  enemyDark: 0x2c2a2e, enemyMid: 0x4a4448, ember: 0xd2452b, rust: 0x8a4a2a, concrete: 0x9a958c,
+};
+
+// ---------------------------------------------------------------------------
+
+export function makeGunship() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  body.add(box(4.6, 3.6, 8, P.heliBody, 0, 0, 0.5));
+  const nose = box(3.8, 2.6, 3, mat(P.glass, { emissive: 0x113344 }), 0, 0.3, 5.6);
+  body.add(nose);
+  body.add(box(5, 0.5, 7, P.heliAccent, 0, -1.6, 0.5));
+  body.add(box(1.4, 1.4, 9, P.heliBody, 0, 0.6, -7.5));
+  body.add(box(0.4, 3.4, 2, P.heliAccent, 0, 2, -11.6));
+  body.add(box(4.6, 0.3, 1.5, P.heliBody, 0, 0.8, -11)); // stabiliser
+  // stub wings with pods
+  body.add(box(9, 0.4, 1.6, P.heliBody, 0, -0.4, 0.6));
+  body.add(cyl(0.6, 0.6, 3, 0x333333, 6, -4.3, -0.9, 1).rotateX(Math.PI / 2));
+  body.add(cyl(0.6, 0.6, 3, 0x333333, 6, 4.3, -0.9, 1).rotateX(Math.PI / 2));
+  // skids
+  body.add(box(0.3, 0.3, 8, 0x222222, -2.2, -2.6, 0.5));
+  body.add(box(0.3, 0.3, 8, 0x222222, 2.2, -2.6, 0.5));
+  body.add(box(0.3, 1.2, 0.3, 0x222222, -2.2, -2.1, 2.5));
+  body.add(box(0.3, 1.2, 0.3, 0x222222, 2.2, -2.1, 2.5));
+  body.add(box(0.3, 1.2, 0.3, 0x222222, -2.2, -2.1, -1.5));
+  body.add(box(0.3, 1.2, 0.3, 0x222222, 2.2, -2.1, -1.5));
+  body.add(cyl(0.4, 0.4, 1, 0x222222, 6, 0, 2.2, 0.5));
+  const rotor = new THREE.Group();
+  rotor.position.set(0, 2.8, 0.5);
+  const bladeMat = mat(0x1a1a1a);
+  rotor.add(box(22, 0.15, 1, bladeMat, 0, 0, 0, false));
+  rotor.add(box(1, 0.15, 22, bladeMat, 0, 0, 0, false));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(11, 20), mat(0x222222, { basic: true, transparent: 0.12 }));
+  disc.rotation.x = -Math.PI / 2;
+  rotor.add(disc);
+  body.add(rotor);
+  const tail = new THREE.Group();
+  tail.position.set(0.5, 2.2, -11.8);
+  tail.add(box(0.1, 4, 0.5, bladeMat, 0, 0, 0, false));
+  body.add(tail);
+  // nav lights
+  const red = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 4), mat(0xff3030, { basic: true }));
+  red.position.set(-4.5, -0.4, 0.6);
+  const green = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 4), mat(0x30ff60, { basic: true }));
+  green.position.set(4.5, -0.4, 0.6);
+  body.add(red, green);
+  g.userData = { body, rotor, tail };
+  return g;
+}
+
+export function makeCarrier() {
+  const g = new THREE.Group();
+  // hull
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(-22, -100); hullShape.lineTo(22, -100); hullShape.lineTo(26, 60); hullShape.lineTo(0, 110); hullShape.lineTo(-26, 60); hullShape.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 14, bevelEnabled: false });
+  hullGeo.rotateX(Math.PI / 2);
+  hullGeo.translate(0, 12, 0);
+  const hull = new THREE.Mesh(hullGeo, mat(P.friendHull));
+  hull.castShadow = true; hull.receiveShadow = true;
+  g.add(hull);
+  // deck slab
+  const deckShape = new THREE.Shape();
+  deckShape.moveTo(-30, -105); deckShape.lineTo(30, -105); deckShape.lineTo(34, 70); deckShape.lineTo(8, 112); deckShape.lineTo(-30, 80); deckShape.closePath();
+  const deckGeo = new THREE.ExtrudeGeometry(deckShape, { depth: 1.2, bevelEnabled: false });
+  deckGeo.rotateX(Math.PI / 2);
+  deckGeo.translate(0, 12.6, 0);
+  const deck = new THREE.Mesh(deckGeo, mat(P.friendDeck));
+  deck.receiveShadow = true;
+  g.add(deck);
+  // deck markings
+  for (let z = -90; z < 100; z += 18) g.add(box(1.2, 0.1, 9, mat(P.friendAccent), 0, 12.7, z, false));
+  const pad = new THREE.Mesh(new THREE.RingGeometry(11, 12.5, 24), mat(P.stripe, { basic: true }));
+  pad.rotation.x = -Math.PI / 2; pad.position.set(0, 12.75, 20);
+  g.add(pad);
+  const hMark = new THREE.Group();
+  hMark.add(box(1.6, 0.1, 9, mat(P.stripe), -3, 0, 0, false), box(1.6, 0.1, 9, mat(P.stripe), 3, 0, 0, false), box(6, 0.1, 1.6, mat(P.stripe), 0, 0, 0, false));
+  hMark.position.set(0, 12.75, 20);
+  g.add(hMark);
+  // island superstructure
+  g.add(box(10, 14, 34, P.friendHull, 25, 19.5, -20));
+  g.add(box(8, 6, 18, P.friendHull, 25, 29, -22));
+  g.add(box(9, 2, 14, nightGlow, 25, 26, -22, false));
+  g.add(cyl(0.6, 0.6, 14, 0x333333, 6, 25, 38, -24));
+  const radar = new THREE.Group();
+  radar.position.set(25, 44, -24);
+  radar.add(box(9, 2.5, 0.6, 0x9aa5ae));
+  g.add(radar);
+  // parked jets (silhouettes)
+  for (let i = 0; i < 3; i++) {
+    const jet = makeFriendlyJet();
+    jet.position.set(-18, 13, -70 + i * 16);
+    jet.rotation.y = Math.PI / 2.4;
+    jet.scale.setScalar(0.8);
+    g.add(jet);
+  }
+  // CIWS mounts
+  const ciws: THREE.Object3D[] = [];
+  for (const [x, z] of [[-26, -90], [26, 60], [-26, 60]]) {
+    const t = new THREE.Group();
+    t.position.set(x, 13, z);
+    t.add(cyl(1.6, 2, 3, 0xd8dde0, 8, 0, 1.5, 0));
+    t.add(box(0.5, 0.5, 4, 0x333333, 0, 2.2, 2));
+    g.add(t);
+    ciws.push(t);
+  }
+  // lights along deck edge
+  for (let z = -100; z < 90; z += 20) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 5, 3), lampGlow);
+    l.position.set(-29, 13, z); g.add(l);
+    const l2 = l.clone(); l2.position.x = 29; g.add(l2);
+  }
+  g.userData = { radar, ciws };
+  return g;
+}
+
+export function makeFriendlyJet() {
+  const g = new THREE.Group();
+  g.add(box(2, 2, 12, 0x8f9ba5, 0, 0, 0));
+  const wing = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0, 3), new THREE.Vector3(-7, 0, -3), new THREE.Vector3(7, 0, -3),
+  ]), mat(0x8f9ba5));
+  (wing.material as THREE.Material).side = THREE.DoubleSide;
+  g.add(wing);
+  g.add(box(0.3, 3, 2.5, 0x8f9ba5, 0, 1.5, -4.5));
+  return g;
+}
+
+export function makeFactory(level: number) {
+  const g = new THREE.Group();
+  g.add(box(36, 12, 26, P.enemyMid, 0, 4, 0));
+  // saw-tooth roof
+  for (let i = 0; i < 4; i++) {
+    const r = box(36, 3, 6.5, P.enemyDark, 0, 11, -9.75 + i * 6.5);
+    r.rotation.x = -0.35;
+    g.add(r);
+  }
+  g.add(box(30, 2.2, 0.4, nightGlow, 0, 6, 13.1, false));
+  g.add(box(30, 2.2, 0.4, nightGlow, 0, 6, -13.1, false));
+  g.add(box(6, 7, 0.5, P.rust, 8, 3, 13.2, false)); // door
+  const stacks: THREE.Vector3[] = [];
+  const addStack = (x: number, z: number, h: number) => {
+    g.add(cyl(1.8, 2.4, h, P.concrete, 8, x, h / 2 - 2, z));
+    g.add(cyl(1.9, 1.9, 1.2, P.ember, 8, x, h - 4, z));
+    stacks.push(new THREE.Vector3(x, h - 2, z));
+  };
+  addStack(-12, -8, 26);
+  if (level >= 2) { addStack(-6, -8, 30); g.add(box(14, 8, 14, P.rust, 26, 2, 4)); g.add(box(10, 1.5, 0.3, nightGlow, 26, 3, 11.2, false)); }
+  if (level >= 3) {
+    g.add(cyl(7, 7, 12, P.concrete, 10, -26, 4, -6));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(P.enemyDark));
+    dome.position.set(-26, 10, -6); g.add(dome);
+    addStack(0, -8, 34);
+  }
+  if (level >= 4) {
+    g.add(box(24, 16, 12, P.enemyDark, 4, 6, -22));
+    g.add(box(20, 2, 0.3, nightGlow, 4, 9, -15.9, false));
+    addStack(12, -8, 40);
+  }
+  // banner pole with Combine flag
+  const pole = cyl(0.3, 0.3, 18, 0x333333, 5, 16, 9, 12);
+  g.add(pole);
+  const flag = box(0.2, 4, 7, P.ember, 16, 16, 15.5, false);
+  g.add(flag);
+  g.userData = { stacks, flag };
+  return g;
+}
+
+export function makeRuin() {
+  const g = new THREE.Group();
+  g.add(box(34, 3, 24, 0x2a2624, 0, 0, 0));
+  for (let i = 0; i < 9; i++) {
+    const b = box(4 + Math.random() * 8, 2 + Math.random() * 7, 4 + Math.random() * 8, Math.random() < 0.5 ? 0x3a3330 : 0x1f1c1b, (Math.random() - 0.5) * 30, 2, (Math.random() - 0.5) * 22);
+    b.rotation.set(Math.random() * 0.6, Math.random() * 3, Math.random() * 0.6);
+    g.add(b);
+  }
+  const stack = cyl(1.8, 2.4, 10, 0x3a3634, 8, -12, 3, -8);
+  stack.rotation.z = 0.5;
+  g.add(stack);
+  return g;
+}
+
+export function makeAAGun() {
+  const g = new THREE.Group();
+  g.add(cyl(4.5, 5.5, 2.5, P.concrete, 8, 0, 0.5, 0));
+  const turret = new THREE.Group();
+  turret.position.y = 2.5;
+  turret.add(cyl(2.6, 3, 2.5, P.enemyMid, 8, 0, 1, 0));
+  const barrels = new THREE.Group();
+  barrels.position.y = 2;
+  barrels.rotation.x = -0.6;
+  barrels.add(box(0.5, 0.5, 6, P.enemyDark, -0.8, 0, 3), box(0.5, 0.5, 6, P.enemyDark, 0.8, 0, 3));
+  turret.add(barrels);
+  g.add(turret);
+  g.userData = { turret };
+  return g;
+}
+
+export function makeSAM() {
+  const g = new THREE.Group();
+  g.add(box(9, 2, 9, P.concrete, 0, 0.5, 0));
+  const turret = new THREE.Group();
+  turret.position.y = 2;
+  turret.add(box(3, 2, 3, P.enemyMid, 0, 0.5, 0));
+  const rack = new THREE.Group();
+  rack.position.y = 2;
+  rack.rotation.x = -0.7;
+  for (const x of [-1.6, 1.6]) {
+    rack.add(cyl(0.5, 0.5, 7, 0xd8d0c0, 6, x, 0, 1.5).rotateX(Math.PI / 2));
+    rack.add(cone(0.5, 1.2, P.ember, 6, x, 0, 5.6).rotateX(Math.PI / 2));
+  }
+  turret.add(rack);
+  g.add(turret);
+  g.userData = { turret };
+  return g;
+}
+
+export function makeTank() {
+  const g = new THREE.Group();
+  g.add(box(6, 2.2, 9, P.enemyMid, 0, 1.2, 0));
+  g.add(box(6.6, 1.4, 9.4, 0x222222, 0, 0.6, 0));
+  const turret = new THREE.Group();
+  turret.position.y = 2.6;
+  turret.add(box(4, 1.8, 4.2, P.enemyDark, 0, 0.5, -0.5));
+  turret.add(box(0.6, 0.6, 6, P.enemyDark, 0, 0.7, 3.5));
+  turret.add(box(1.2, 0.3, 1.2, P.ember, 0, 1.5, -1));
+  g.add(turret);
+  g.userData = { turret };
+  return g;
+}
+
+export function makeTruck(color = 0x8a6a3a) {
+  const g = new THREE.Group();
+  g.add(box(3, 2.4, 3, 0x37474f, 0, 1.4, 3));
+  g.add(box(3.2, 3, 6, color, 0, 1.8, -1.5));
+  g.add(box(3.4, 0.8, 9.5, 0x222222, 0, 0.4, 0.5));
+  const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.2), lampGlow);
+  l.position.set(0, 1.2, 4.6); g.add(l);
+  return g;
+}
+
+export function makePatrolBoat() {
+  const g = new THREE.Group();
+  const hull = box(6, 3, 18, P.enemyMid, 0, 0.5, 0);
+  g.add(hull);
+  g.add(cone(3, 6, P.enemyMid, 4, 0, 0.5, 11.5).rotateX(Math.PI / 2).rotateY(Math.PI / 4));
+  g.add(box(4, 3, 5, P.enemyDark, 0, 3.5, -2));
+  g.add(box(3.6, 0.8, 0.3, nightGlow, 0, 4, 0.55, false));
+  const turret = new THREE.Group();
+  turret.position.set(0, 2.5, 5);
+  turret.add(cyl(1.2, 1.4, 1.2, P.enemyDark, 8));
+  turret.add(box(0.4, 0.4, 3.5, 0x111111, 0, 0.3, 1.8));
+  g.add(turret);
+  g.add(box(6.2, 0.5, 2, P.ember, 0, 1.8, -7));
+  g.userData = { turret };
+  return g;
+}
+
+export function makeFreighter() {
+  const g = new THREE.Group();
+  g.add(box(11, 5, 46, 0x5a3b2e, 0, 0, 0));
+  g.add(cone(5.5, 10, 0x5a3b2e, 4, 0, 0, 27.5).rotateX(Math.PI / 2).rotateY(Math.PI / 4));
+  g.add(box(11.2, 1, 46.2, 0x222222, 0, -1.6, 0));
+  const cols = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x239b56, 0x8e44ad, 0xca6f1e];
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++)
+    if (Math.random() < 0.85) g.add(box(4.6, 3, 6.4, cols[(i * 3 + j * 5) % cols.length], j ? 2.4 : -2.4, 4, 13 - i * 5.5));
+  g.add(box(10, 7, 6, 0xdcd6c8, 0, 6, -18));
+  g.add(box(9.6, 1, 0.3, nightGlow, 0, 8, -14.9, false));
+  g.add(cyl(1.2, 1.4, 5, P.ember, 8, 0, 11, -20));
+  return g;
+}
+
+export function makeFishingBoat() {
+  const g = new THREE.Group();
+  const c = [0xe8e2d0, 0x2e86c1, 0xd35400, 0x27ae60][Math.floor(Math.random() * 4)];
+  g.add(box(4, 2, 11, c, 0, 0.5, 0));
+  g.add(box(3, 2.4, 3, 0xf4f1e8, 0, 2.6, -1.5));
+  g.add(cyl(0.2, 0.2, 9, 0x5a4630, 5, 0, 5, 2.5));
+  g.add(box(0.1, 0.1, 6, 0x333333, 0, 8, 0).rotateX(0.5));
+  return g;
+}
+
+export function makeJet() {
+  const g = new THREE.Group();
+  g.add(box(2.2, 2, 13, P.enemyDark, 0, 0, 0));
+  g.add(cone(1.2, 4, P.enemyDark, 6, 0, 0, 8.3).rotateX(Math.PI / 2));
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 4, -8, 0, -4, 8, 0, -4, 0, 0, 4, 8, 0, -4, -8, 0, -4]), 3));
+  wingGeo.computeVertexNormals();
+  const wing = new THREE.Mesh(wingGeo, mat(P.enemyMid));
+  wing.castShadow = true;
+  g.add(wing);
+  g.add(box(0.3, 3.5, 3, P.ember, 0, 1.8, -5));
+  g.add(box(1.4, 0.8, 2.5, mat(0xffaa55, { emissive: 0xff6622 }), 0, 0.8, 3));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4, 6), mat(0xff8833, { basic: true }));
+  flame.rotation.x = -Math.PI / 2; flame.position.z = -8.4;
+  g.add(flame);
+  return g;
+}
+
+export function makeBomber() {
+  const g = new THREE.Group();
+  g.add(box(4, 4, 26, P.enemyMid, 0, 0, 0));
+  g.add(cone(2.4, 6, P.enemyMid, 6, 0, 0, 16).rotateX(Math.PI / 2));
+  g.add(box(40, 0.8, 6, P.enemyDark, 0, 0.4, 1));
+  for (const x of [-14, -7, 7, 14]) g.add(cyl(1.1, 1.1, 5, 0x222222, 6, x, -0.6, 2.5).rotateX(Math.PI / 2));
+  g.add(box(14, 0.6, 3.5, P.enemyDark, 0, 1, -11.5));
+  g.add(box(0.5, 5, 4, P.ember, 0, 3, -11.5));
+  g.add(box(2.6, 1, 3, mat(0xffaa55, { emissive: 0xff6622 }), 0, 2, 10));
+  return g;
+}
+
+/** battleship model, `built` 0..1 shows partial construction */
+export function makeBattleship(built = 1) {
+  const g = new THREE.Group();
+  const parts: THREE.Object3D[] = [];
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(-16, -80); hullShape.lineTo(16, -80); hullShape.lineTo(18, 40); hullShape.lineTo(0, 90); hullShape.lineTo(-18, 40); hullShape.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 10, bevelEnabled: false });
+  hullGeo.rotateX(Math.PI / 2);
+  hullGeo.translate(0, 7, 0);
+  const hull = new THREE.Mesh(hullGeo, mat(0x3b3537));
+  hull.castShadow = true; hull.receiveShadow = true;
+  parts.push(hull);
+  parts.push(box(30, 1, 150, 0x5a5052, 0, 7.5, 0));
+  parts.push(box(32, 1.2, 120, P.ember, 0, 1, -10)); // waterline stripe
+  const turrets: THREE.Object3D[] = [];
+  const mkTurret = (z: number, flip: boolean) => {
+    const t = new THREE.Group();
+    t.position.set(0, 8, z);
+    t.add(box(12, 5, 12, 0x2b2729, 0, 2.5, 0));
+    for (const x of [-2.6, 0, 2.6]) t.add(box(1, 1, 16, 0x1d1b1c, x, 3.4, 10));
+    if (flip) t.rotation.y = Math.PI;
+    turrets.push(t);
+    return t;
+  };
+  parts.push(mkTurret(55, false));
+  parts.push(mkTurret(38, false));
+  parts.push(box(20, 12, 30, 0x4a4244, 0, 14, 0));
+  parts.push(box(14, 10, 14, 0x4a4244, 0, 25, -4));
+  parts.push(box(14.2, 1.5, 0.3, nightGlow, 0, 27, 3.2, false));
+  parts.push(cyl(0.6, 0.6, 22, 0x222222, 6, 0, 36, -4));
+  parts.push(cyl(3.5, 4, 16, 0x2b2729, 8, 0, 22, -24));
+  parts.push(cyl(3.6, 3.6, 2, P.ember, 8, 0, 29, -24));
+  parts.push(mkTurret(-48, true));
+  const aa: THREE.Object3D[] = [];
+  for (const [x, z] of [[-12, 20], [12, 20], [-12, -36], [12, -36]]) {
+    const a = makeAAGun(); a.scale.setScalar(0.8); a.position.set(x, 8, z); parts.push(a); aa.push(a);
+  }
+  // reveal parts according to construction progress (bow->stern ordering by index)
+  const n = Math.max(1, Math.ceil(built * parts.length));
+  parts.forEach((p, i) => { p.visible = i < n; g.add(p); });
+  g.userData = { turrets, aa, parts, stackPos: new THREE.Vector3(0, 30, -24) };
+  return g;
+}
+
+export function setBattleshipBuilt(g: THREE.Group, built: number) {
+  const parts: THREE.Object3D[] = g.userData.parts;
+  const n = Math.floor(built * parts.length);
+  parts.forEach((p, i) => (p.visible = i < Math.max(1, n)));
+}
+
+export function makeShipyard() {
+  const g = new THREE.Group();
+  // two piers
+  g.add(box(8, 10, 200, P.concrete, -30, 0, 0));
+  g.add(box(8, 10, 200, P.concrete, 30, 0, 0));
+  const gantries: THREE.Object3D[] = [];
+  for (const z of [-60, 0, 60]) {
+    const gan = new THREE.Group();
+    gan.position.z = z;
+    gan.add(box(2, 40, 2, 0xd4a017, -30, 24, 0), box(2, 40, 2, 0xd4a017, 30, 24, 0), box(64, 3, 3, 0xd4a017, 0, 44, 0));
+    const hook = box(4, 2, 4, 0x333333, 0, 38, 0);
+    gan.add(hook);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), lampGlow);
+    lamp.position.set(0, 42, 0);
+    gan.add(lamp);
+    gan.userData.hook = hook;
+    g.add(gan);
+    gantries.push(gan);
+  }
+  g.userData = { gantries };
+  return g;
+}
+
+export function makeHangar() {
+  const g = new THREE.Group();
+  const half = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 40, 12, 1, false, 0, Math.PI), mat(0x6a6460));
+  half.rotation.set(0, 0, Math.PI / 2);
+  half.castShadow = true;
+  g.add(half);
+  g.add(box(0.5, 13, 24, P.enemyDark, 20, 5, 0));
+  g.add(box(0.4, 2, 18, nightGlow, 20.3, 10, 0, false));
+  g.add(box(3, 18, 3, P.ember, 16, 9, 18));
+  return g;
+}
+
+export function makeRunway(len = 260) {
+  const g = new THREE.Group();
+  g.add(box(26, 1, len, 0x3b3b3e, 0, 0, 0));
+  for (let z = -len / 2 + 10; z < len / 2; z += 22) g.add(box(1.2, 0.2, 10, 0xeeeeee, 0, 0.6, z, false));
+  for (let z = -len / 2; z <= len / 2; z += 20) {
+    for (const x of [-13.5, 13.5]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), lampGlow);
+      l.position.set(x, 0.8, z); g.add(l);
+    }
+  }
+  return g;
+}
+
+export function makeRadar() {
+  const g = new THREE.Group();
+  g.add(box(10, 6, 10, P.concrete, 0, 2, 0));
+  g.add(cyl(1, 1.4, 14, 0x555555, 6, 0, 12, 0));
+  const dish = new THREE.Group();
+  dish.position.y = 19;
+  const d = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3), mat(0xe0e0e0));
+  (d.material as THREE.Material).side = THREE.DoubleSide;
+  d.rotation.x = -Math.PI / 2.4;
+  dish.add(d);
+  dish.add(box(0.4, 0.4, 6, 0x333333, 0, 0, 3));
+  g.add(dish);
+  const blink = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 4), mat(0xff2020, { basic: true }));
+  blink.position.y = 26;
+  g.add(blink);
+  g.userData = { dish, blink };
+  return g;
+}
+
+export function makeHouse() {
+  const g = new THREE.Group();
+  const wallCols = [0xf2e6d0, 0xe8c9a0, 0xd9e4e8, 0xf4d6c6, 0xfaf4e4];
+  const roofCols = [0xb5483a, 0x3f6e8c, 0x8a5a3a, 0x5d7a4a];
+  const w = 7 + Math.random() * 4, d = 7 + Math.random() * 3, h = 5 + Math.random() * 2;
+  g.add(box(w, h, d, wallCols[Math.floor(Math.random() * wallCols.length)], 0, h / 2 - 1, 0));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 4, 4), mat(roofCols[Math.floor(Math.random() * roofCols.length)]));
+  roof.rotation.y = Math.PI / 4; roof.position.y = h + 1; roof.castShadow = true;
+  g.add(roof);
+  g.add(box(1.6, 1.6, 0.2, nightGlow, w * 0.2, h * 0.55, d / 2 + 0.05, false));
+  return g;
+}
+
+export function makePalm() {
+  const g = new THREE.Group();
+  const trunk = new THREE.Group();
+  const h = 9 + Math.random() * 5;
+  for (let i = 0; i < 4; i++) {
+    const s = cyl(0.55 - i * 0.06, 0.65 - i * 0.06, h / 4, 0x8a6a45, 5, i * 0.35, h / 8 + (i * h) / 4, 0);
+    trunk.add(s);
+  }
+  const crown = new THREE.Group();
+  crown.position.set(1.4, h, 0);
+  for (let i = 0; i < 6; i++) {
+    const leaf = box(1.6, 0.2, 7, 0x3f8f3a, 0, 0, 3.2, true);
+    const holder = new THREE.Group();
+    holder.rotation.y = (i / 6) * Math.PI * 2;
+    leaf.rotation.x = 0.45;
+    holder.add(leaf);
+    crown.add(holder);
+  }
+  trunk.add(crown);
+  g.add(trunk);
+  g.userData = { sway: trunk, phase: Math.random() * 10 };
+  return g;
+}
+
+export function makePine() {
+  const g = new THREE.Group();
+  const s = 0.8 + Math.random() * 0.6;
+  g.add(cyl(0.6, 0.8, 4, 0x6b4a2e, 5, 0, 2, 0));
+  g.add(cone(4.5, 8, 0x2f6e3a, 6, 0, 7, 0));
+  g.add(cone(3.4, 6, 0x3a7d45, 6, 0, 10.5, 0));
+  g.scale.setScalar(s);
+  return g;
+}
+
+export function makeLighthouse() {
+  const g = new THREE.Group();
+  g.add(cyl(3, 4.5, 26, 0xf2f2f2, 10, 0, 13, 0));
+  g.add(cyl(3.1, 3.6, 4, 0xc0392b, 10, 0, 10, 0));
+  g.add(cyl(3.1, 3.3, 4, 0xc0392b, 10, 0, 20, 0));
+  g.add(cyl(2.4, 2.4, 3, lampGlow, 8, 0, 27.5, 0));
+  g.add(cone(3.2, 3, 0x222222, 8, 0, 30.5, 0));
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(14, 120, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  beam.geometry.translate(0, -60, 0);
+  beam.rotation.z = Math.PI / 2 - 0.08;
+  const beamPivot = new THREE.Group();
+  beamPivot.position.y = 27.5;
+  beamPivot.add(beam);
+  g.add(beamPivot);
+  g.userData = { beamPivot, beam };
+  return g;
+}
+
+export function makeCrane() {
+  const g = new THREE.Group();
+  g.add(box(6, 4, 6, P.concrete, 0, 1, 0));
+  g.add(box(1.6, 22, 1.6, 0xd4a017, 0, 13, 0));
+  const arm = new THREE.Group();
+  arm.position.y = 24;
+  arm.add(box(1.4, 1.4, 30, 0xd4a017, 0, 0, 9));
+  arm.add(box(3, 3, 5, 0x555555, 0, 0, -6));
+  arm.add(box(0.2, 10, 0.2, 0x222222, 0, -5, 20));
+  arm.add(box(3, 2, 3, 0x2e86c1, 0, -10.5, 20));
+  g.add(arm);
+  g.userData = { arm };
+  return g;
+}
+
+export function makePerson(color?: number) {
+  const g = new THREE.Group();
+  const c = color ?? [0xd35400, 0x2e86c1, 0xf1c40f, 0xecf0f1, 0x27ae60, 0xc0392b][Math.floor(Math.random() * 6)];
+  g.add(box(1, 1.8, 0.8, c, 0, 1.6, 0, false));
+  g.add(box(0.7, 0.7, 0.7, 0xe0b890, 0, 2.9, 0, false));
+  g.add(box(0.9, 1.2, 0.7, 0x34495e, 0, 0.6, 0, false));
+  return g;
+}
+
+export function makeBird() {
+  const g = new THREE.Group();
+  const wingL = box(3, 0.1, 1, 0xf5f5f5, -1.5, 0, 0, false);
+  const wingR = box(3, 0.1, 1, 0xf5f5f5, 1.5, 0, 0, false);
+  const pl = new THREE.Group(); pl.add(wingL);
+  const pr = new THREE.Group(); pr.add(wingR);
+  g.add(pl, pr, box(0.6, 0.5, 1.6, 0xfafafa, 0, 0, 0, false));
+  g.userData = { pl, pr, phase: Math.random() * 10 };
+  return g;
+}
+
+export function makeDock(len = 40) {
+  const g = new THREE.Group();
+  g.add(box(8, 2, len, 0x7a5c3e, 0, 0, len / 2));
+  for (let z = 4; z < len; z += 8) {
+    g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, -4, -3, z));
+    g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, 4, -3, z));
+  }
+  return g;
+}
+
+export function makeFlagship() {
+  // the Combine's escape yacht for the ending scene
+  const g = new THREE.Group();
+  g.add(box(8, 4, 30, 0xf0f0f0, 0, 0, 0));
+  g.add(box(6, 4, 12, P.enemyDark, 0, 4, -2));
+  g.add(box(8.2, 1, 30.2, P.ember, 0, -1, 0));
+  return g;
+}
