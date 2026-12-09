@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { collect } from './lines.mjs';
+import { execFileSync } from 'child_process';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const KEY = process.env.ELEVENLABS_API_KEY;
@@ -44,12 +45,12 @@ for (const l of lines) {
   const file = path.join(clipsDir, `${l.id}.mp3`);
   if (fs.existsSync(file)) continue;
   const v = cast[l.speaker];
-  const r = await fetch(`${API}/text-to-speech/${v.voice_id}?output_format=mp3_22050_32`, {
-    method: 'POST', headers: H,
-    body: JSON.stringify({ text: l.text, model_id: MODEL, voice_settings: CAST[l.speaker].settings }),
-  });
-  if (!r.ok) { console.error('tts failed', l.id, r.status, (await r.text()).slice(0, 300)); process.exit(1); }
-  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+  // curl goes through the environment's proxy, which injects the stored ElevenLabs credential
+  const body = JSON.stringify({ text: l.text, model_id: MODEL, voice_settings: CAST[l.speaker].settings });
+  const args = ['-sS', '-o', file, '-w', '%{http_code}', '-X', 'POST', `${API}/text-to-speech/${v.voice_id}?output_format=mp3_22050_32`, '-H', 'Content-Type: application/json', '--data-binary', '@-'];
+  if (KEY) args.push('-H', `xi-api-key: ${KEY}`);
+  const code = execFileSync('curl', args, { input: body }).toString().trim();
+  if (code !== '200') { console.error('tts failed', l.id, code, fs.readFileSync(file, 'utf8').slice(0, 300)); fs.unlinkSync(file); process.exit(1); }
   made++;
   process.stdout.write('.');
 }
