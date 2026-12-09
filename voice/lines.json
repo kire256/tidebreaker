@@ -1,0 +1,427 @@
+[
+ {
+  "id": "45dd082d",
+  "speaker": "control",
+  "text": "The Leviathan is in gun range! We are taking fire, Kestrel!"
+ },
+ {
+  "id": "26f3a9bb",
+  "speaker": "control",
+  "text": "Kestrel, a replacement airframe just arrived on deck. You have another life."
+ },
+ {
+  "id": "f8e7ab17",
+  "speaker": "pilot",
+  "text": "Foundry is down!"
+ },
+ {
+  "id": "de1763fd",
+  "speaker": "pilot",
+  "text": "Direct hit, the foundry is burning!"
+ },
+ {
+  "id": "f81fdf90",
+  "speaker": "pilot",
+  "text": "Target destroyed. Scratch one foundry."
+ },
+ {
+  "id": "504e8052",
+  "speaker": "enemy",
+  "text": "Attention Meridian. Every foundry you burn will be rebuilt twice over."
+ },
+ {
+  "id": "2ba8ec39",
+  "speaker": "pilot",
+  "text": "Freighter going down."
+ },
+ {
+  "id": "70e71dea",
+  "speaker": "pilot",
+  "text": "Convoy ship sunk."
+ },
+ {
+  "id": "4fc6268d",
+  "speaker": "pilot",
+  "text": "That cargo is feeding the fish now."
+ },
+ {
+  "id": "6d875d3b",
+  "speaker": "control",
+  "text": "The Leviathan is going down! Magnificent work, Kestrel!"
+ },
+ {
+  "id": "62400dfe",
+  "speaker": "enemy",
+  "text": "This changes nothing. The drydock is already laying a new keel."
+ },
+ {
+  "id": "46b91113",
+  "speaker": "control",
+  "text": "Gullrest airbase is out of action. No more fighters or bombers from there. Nice flying."
+ },
+ {
+  "id": "89e92e72",
+  "speaker": "control",
+  "text": "Radar is down. Their gunners will be a lot less accurate now."
+ },
+ {
+  "id": "fd35eb64",
+  "speaker": "control",
+  "text": "Kestrel, check your fire! Those are civilians!"
+ },
+ {
+  "id": "397241e2",
+  "speaker": "control",
+  "text": "Watch your aim, that was a civilian target."
+ },
+ {
+  "id": "5f5e9a26",
+  "speaker": "control",
+  "text": "Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count."
+ },
+ {
+  "id": "9607876a",
+  "speaker": "pilot",
+  "text": "Copy, Meridian. Kestrel lifting."
+ },
+ {
+  "id": "1e02ab1d",
+  "speaker": "control",
+  "text": "All hands, abandon ship. Abandon ship."
+ },
+ {
+  "id": "ac020428",
+  "speaker": "enemy",
+  "text": "The Reach belongs to the Combine. It always will."
+ },
+ {
+  "id": "a9a17093",
+  "speaker": "control",
+  "text": "Kestrel is down. We have no more aircraft. Meridian is withdrawing."
+ },
+ {
+  "id": "99a904ec",
+  "speaker": "enemy",
+  "text": "Run home, Meridian. The Leviathan will find you anyway."
+ },
+ {
+  "id": "451b1c8d",
+  "speaker": "control",
+  "text": "Replacement gunship is on deck, Kestrel. Get back out there."
+ },
+ {
+  "id": "a6c381f5",
+  "speaker": "control",
+  "text": "New bird is fuelled and ready. Try to bring this one back."
+ },
+ {
+  "id": "63252783",
+  "speaker": "control",
+  "text": "Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!"
+ },
+ {
+  "id": "0ae9e508",
+  "speaker": "pilot",
+  "text": "Copy that, Meridian. Kestrel coming home."
+ },
+ {
+  "id": "3a281b2f",
+  "speaker": "admiral",
+  "text": "This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight."
+ },
+ {
+  "id": "4ece8f48",
+  "speaker": "control",
+  "text": "Outstanding, Kestrel. One foundry left. Finish it."
+ },
+ {
+  "id": "4dbe7b64",
+  "speaker": "narrator",
+  "text": "The Cinder Reach. Nineteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night."
+ },
+ {
+  "id": "a9fd8a0b",
+  "speaker": "narrator",
+  "text": "At the Anvil drydock, the Combine is assembling the Leviathan: a dreadnought built to break our blockade."
+ },
+ {
+  "id": "adfa9e10",
+  "speaker": "narrator",
+  "text": "Six foundries feed it. Their convoys trade steel between the islands. Every ship you sink slows them down."
+ },
+ {
+  "id": "4d0ae0dc",
+  "speaker": "narrator",
+  "text": "You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting."
+ },
+ {
+  "id": "d8c819d4",
+  "speaker": "control",
+  "text": "Kestrel, you are rearmed and refuelled. Good hunting."
+ },
+ {
+  "id": "2788f5d5",
+  "speaker": "control",
+  "text": "Ordnance loaded. You are clear to lift."
+ },
+ {
+  "id": "300c5e9f",
+  "speaker": "control",
+  "text": "Deck crew reports all green, Kestrel."
+ },
+ {
+  "id": "f190b9de",
+  "speaker": "control",
+  "text": "Welcome back, Kestrel. Rearming now."
+ },
+ {
+  "id": "5dd0b92b",
+  "speaker": "control",
+  "text": "Good to see you, Kestrel. Deck crew is loading bombs."
+ },
+ {
+  "id": "02e98a10",
+  "speaker": "pilot",
+  "text": "Winchester on bombs. Heading home."
+ },
+ {
+  "id": "85192c67",
+  "speaker": "pilot",
+  "text": "Out of bombs, returning to Meridian."
+ },
+ {
+  "id": "3656a215",
+  "speaker": "pilot",
+  "text": "I am hit bad, need to get back to the boat!"
+ },
+ {
+  "id": "604e11e0",
+  "speaker": "pilot",
+  "text": "Taking heavy damage!"
+ },
+ {
+  "id": "7789120a",
+  "speaker": "pilot",
+  "text": "Hull breach, losing hydraulics!"
+ },
+ {
+  "id": "c635b721",
+  "speaker": "pilot",
+  "text": "Mayday, mayday! Kestrel is going down!"
+ },
+ {
+  "id": "f0c2fb20",
+  "speaker": "pilot",
+  "text": "I am going in! Mayday!"
+ },
+ {
+  "id": "3f5943cf",
+  "speaker": "control",
+  "text": "Bandit airborne out of Gullrest, Kestrel."
+ },
+ {
+  "id": "fea7e0b4",
+  "speaker": "control",
+  "text": "Enemy fighter inbound. Watch your six."
+ },
+ {
+  "id": "1fb9eae2",
+  "speaker": "control",
+  "text": "Radar shows a fighter climbing out of Gullrest."
+ },
+ {
+  "id": "4e16224b",
+  "speaker": "control",
+  "text": "Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us."
+ },
+ {
+  "id": "a129e4d1",
+  "speaker": "enemy",
+  "text": "Citizens of the Reach. The Leviathan rises. Your liberators will sink beneath it."
+ },
+ {
+  "id": "b9009391",
+  "speaker": "enemy",
+  "text": "The Leviathan sails. Meridian, you have one hour to strike your colours."
+ },
+ {
+  "id": "43f01c18",
+  "speaker": "control",
+  "text": "Kestrel, the Leviathan is under way and heading for us! Sink it before it reaches gun range!"
+ },
+ {
+  "id": "e1de7ace",
+  "speaker": "control",
+  "text": "Bomber formation inbound on the Meridian! Intercept, Kestrel!"
+ },
+ {
+  "id": "cc4ccb6f",
+  "speaker": "control",
+  "text": "Bomber inbound on the Meridian! Take it down!"
+ },
+ {
+  "id": "54940a18",
+  "speaker": "control",
+  "text": "Kestrel, the Leviathan is nearly finished. Bombing the drydock will set them back."
+ },
+ {
+  "id": "e76bdad8",
+  "speaker": "control",
+  "text": "Confirmed kill on Ashgrove. 2 foundries remain."
+ },
+ {
+  "id": "7e851263",
+  "speaker": "control",
+  "text": "Confirmed kill on Ashgrove. 3 foundries remain."
+ },
+ {
+  "id": "949d4952",
+  "speaker": "control",
+  "text": "Confirmed kill on Ashgrove. 4 foundries remain."
+ },
+ {
+  "id": "5b17d775",
+  "speaker": "control",
+  "text": "Confirmed kill on Ashgrove. 5 foundries remain."
+ },
+ {
+  "id": "7762a2d9",
+  "speaker": "control",
+  "text": "Kestrel, the Ashgrove foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "737df4d2",
+  "speaker": "control",
+  "text": "Confirmed kill on Kiln Isle. 2 foundries remain."
+ },
+ {
+  "id": "39f882f5",
+  "speaker": "control",
+  "text": "Confirmed kill on Kiln Isle. 3 foundries remain."
+ },
+ {
+  "id": "c64c8658",
+  "speaker": "control",
+  "text": "Confirmed kill on Kiln Isle. 4 foundries remain."
+ },
+ {
+  "id": "5d65bde3",
+  "speaker": "control",
+  "text": "Confirmed kill on Kiln Isle. 5 foundries remain."
+ },
+ {
+  "id": "91e94cf9",
+  "speaker": "control",
+  "text": "Kestrel, the Kiln Isle foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "ca5ba5b5",
+  "speaker": "control",
+  "text": "Confirmed kill on Saltmarrow. 2 foundries remain."
+ },
+ {
+  "id": "6c4d3e92",
+  "speaker": "control",
+  "text": "Confirmed kill on Saltmarrow. 3 foundries remain."
+ },
+ {
+  "id": "031e14a3",
+  "speaker": "control",
+  "text": "Confirmed kill on Saltmarrow. 4 foundries remain."
+ },
+ {
+  "id": "89506918",
+  "speaker": "control",
+  "text": "Confirmed kill on Saltmarrow. 5 foundries remain."
+ },
+ {
+  "id": "03330136",
+  "speaker": "control",
+  "text": "Kestrel, the Saltmarrow foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "6586575e",
+  "speaker": "control",
+  "text": "Confirmed kill on Magnate's Anvil. 2 foundries remain."
+ },
+ {
+  "id": "c54772e1",
+  "speaker": "control",
+  "text": "Confirmed kill on Magnate's Anvil. 3 foundries remain."
+ },
+ {
+  "id": "181ed4fc",
+  "speaker": "control",
+  "text": "Confirmed kill on Magnate's Anvil. 4 foundries remain."
+ },
+ {
+  "id": "adb1aca7",
+  "speaker": "control",
+  "text": "Confirmed kill on Magnate's Anvil. 5 foundries remain."
+ },
+ {
+  "id": "41413b55",
+  "speaker": "control",
+  "text": "Kestrel, the Magnate's Anvil foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "9c1b257b",
+  "speaker": "control",
+  "text": "Confirmed kill on Gullrest. 2 foundries remain."
+ },
+ {
+  "id": "644b9410",
+  "speaker": "control",
+  "text": "Confirmed kill on Gullrest. 3 foundries remain."
+ },
+ {
+  "id": "98186f2d",
+  "speaker": "control",
+  "text": "Confirmed kill on Gullrest. 4 foundries remain."
+ },
+ {
+  "id": "bb00ac8a",
+  "speaker": "control",
+  "text": "Confirmed kill on Gullrest. 5 foundries remain."
+ },
+ {
+  "id": "2c34b3e0",
+  "speaker": "control",
+  "text": "Kestrel, the Gullrest foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "c7442add",
+  "speaker": "control",
+  "text": "Confirmed kill on Cobalt Key. 2 foundries remain."
+ },
+ {
+  "id": "6f1960fa",
+  "speaker": "control",
+  "text": "Confirmed kill on Cobalt Key. 3 foundries remain."
+ },
+ {
+  "id": "fdd36e6b",
+  "speaker": "control",
+  "text": "Confirmed kill on Cobalt Key. 4 foundries remain."
+ },
+ {
+  "id": "bf5149c0",
+  "speaker": "control",
+  "text": "Confirmed kill on Cobalt Key. 5 foundries remain."
+ },
+ {
+  "id": "c68b9c5e",
+  "speaker": "control",
+  "text": "Kestrel, the Cobalt Key foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "23f29c04",
+  "speaker": "control",
+  "text": "Intel says the Leviathan is 50 percent complete."
+ },
+ {
+  "id": "988187c1",
+  "speaker": "control",
+  "text": "Intel says the Leviathan is 75 percent complete."
+ }
+]

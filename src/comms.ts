@@ -1,6 +1,15 @@
 // Radio voice-overs (browser speech synthesis), subtitles and the scrolling news ticker.
 import type { Audio } from './audio';
 import { pick } from './util';
+import { VOICE_CLIPS } from './voice-clips';
+
+/** must match tools/lines.mjs */
+export function lineId(speaker: string, text: string) {
+  let h = 0x811c9dc5;
+  const s = `${speaker}|${text}`;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
 
 export type Speaker = 'control' | 'pilot' | 'enemy' | 'narrator' | 'admiral';
 
@@ -27,6 +36,9 @@ export class Comms {
   idleTimer = 6;
   speechOk: boolean;
   private subtitleTimer = 0;
+  private clipCache = new Map<string, AudioBuffer>();
+  private currentSrc: AudioBufferSourceNode | null = null;
+  get hasClips() { return Object.keys(VOICE_CLIPS).length > 0; }
   constructor(private audio: Audio) {
     this.subtitleEl = document.getElementById('subtitle')!;
     this.tickerStrip = document.getElementById('ticker-strip')!;
@@ -65,6 +77,7 @@ export class Comms {
   stopAll() {
     this.queue = [];
     if (this.speechOk) speechSynthesis.cancel();
+    if (this.currentSrc) { try { this.currentSrc.onended = null; this.currentSrc.stop(); } catch { /* already stopped */ } this.currentSrc = null; }
     this.speaking = false;
     this.subtitleEl.classList.remove('show');
     this.audio.setDuck(false);
@@ -85,7 +98,11 @@ export class Comms {
       this.subtitleTimer = 1.2;
       setTimeout(() => this.next(), 250);
     };
-    if (this.voices && this.speechOk) {
+    const clip = VOICE_CLIPS[lineId(line.speaker, line.text)];
+    if (this.voices && clip && this.audio.ctx) {
+      this.audio.setDuck(true);
+      this.playClip(lineId(line.speaker, line.text), clip, line.speaker, done).catch(() => setTimeout(done, fallbackDur * 1000));
+    } else if (this.voices && this.speechOk) {
       this.audio.setDuck(true);
       const u = new SpeechSynthesisUtterance(line.text);
       const v = this.pickVoice(line.speaker);
@@ -100,6 +117,44 @@ export class Comms {
     } else {
       setTimeout(done, fallbackDur * 1000);
     }
+  }
+
+  /** play a pre-recorded ElevenLabs clip; radio chatter goes through a band-limited "radio" chain */
+  private async playClip(id: string, b64: string, speaker: Speaker, done: () => void) {
+    const ctx = this.audio.ctx!;
+    let buf = this.clipCache.get(id);
+    if (!buf) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      buf = await ctx.decodeAudioData(bytes.buffer);
+      this.clipCache.set(id, buf);
+    }
+    if (!this.speaking) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const out = ctx.createGain();
+    const radio = speaker !== 'narrator';
+    if (radio) {
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = speaker === 'enemy' ? 220 : 320;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = speaker === 'admiral' ? 5200 : 3600;
+      const peak = ctx.createBiquadFilter(); peak.type = 'peaking'; peak.frequency.value = 1800; peak.gain.value = 4;
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 1.8) / Math.tanh(1.8); }
+      shaper.curve = curve;
+      out.gain.value = 1.25;
+      src.connect(hp); hp.connect(peak); peak.connect(lp); lp.connect(shaper); shaper.connect(out);
+      // faint static bed under the transmission
+      this.audio.burst(0.012, buf.duration + 0.2, 'bandpass', 2600, 2400, 0.5);
+    } else {
+      out.gain.value = 1.1;
+      src.connect(out);
+    }
+    out.connect(this.audio.master);
+    this.currentSrc = src;
+    src.onended = () => { if (this.currentSrc === src) this.currentSrc = null; if (radio) this.audio.radioClick(); done(); };
+    src.start();
   }
 
   // ---- ticker -------------------------------------------------------------

@@ -681,7 +681,7 @@ export class Game {
   }
 
   private introShots = [
-    { from: [-2000, 520, 1900], to: [-400, 320, 500], look: [-200, 0, -300], text: 'The Cinder Reach. Fourteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night.' },
+    { from: [-2000, 520, 1900], to: [-400, 320, 500], look: [-200, 0, -300], text: 'The Cinder Reach. Nineteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night.' },
     { from: [260, 140, 520], to: [140, 110, 300], look: [0, 10, 220], text: 'At the Anvil drydock, the Combine is assembling the Leviathan: a dreadnought built to break our blockade.' },
     { from: [500, 160, 700], to: [-500, 160, 700], look: [0, 0, 400], text: 'Six foundries feed it. Their convoys trade steel between the islands. Every ship you sink slows them down.' },
     { from: [220, 90, 1650], to: [120, 70, 1450], look: [0, 14, 1360], text: 'You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting.' },

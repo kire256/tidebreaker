@@ -6,7 +6,9 @@
     "build": "vite build",
     "build:single": "vite build --mode single",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "voices": "node tools/gen-voices.mjs",
+    "voices:lines": "node tools/lines.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
