@@ -107,7 +107,7 @@ export class Comms {
       const u = new SpeechSynthesisUtterance(line.text);
       const v = this.pickVoice(line.speaker);
       if (v) u.voice = v;
-      u.pitch = sp.pitch; u.rate = sp.rate; u.volume = 1;
+      u.pitch = sp.pitch; u.rate = sp.rate; u.volume = Math.max(0, Math.min(1, this.audio.voiceVol));
       let finished = false;
       const fin = () => { if (!finished) { finished = true; done(); } };
       u.onend = fin; u.onerror = fin;
@@ -146,12 +146,12 @@ export class Comms {
       out.gain.value = 1.25;
       src.connect(hp); hp.connect(peak); peak.connect(lp); lp.connect(shaper); shaper.connect(out);
       // faint static bed under the transmission
-      this.audio.burst(0.012, buf.duration + 0.2, 'bandpass', 2600, 2400, 0.5);
+      this.audio.burst(0.012, buf.duration + 0.2, 'bandpass', 2600, 2400, 0.5, 0, this.audio.voiceBus);
     } else {
       out.gain.value = 1.1;
       src.connect(out);
     }
-    out.connect(this.audio.master);
+    out.connect(this.audio.voiceBus);
     this.currentSrc = src;
     src.onended = () => { if (this.currentSrc === src) this.currentSrc = null; if (radio) this.audio.radioClick(); done(); };
     src.start();

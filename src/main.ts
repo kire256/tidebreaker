@@ -10,8 +10,11 @@ const menu = $('menu');
 function syncMenu() {
   ($('opt-diff') as HTMLSelectElement).value = game.settings.difficulty;
   ($('opt-ctrl') as HTMLSelectElement).value = game.settings.controls;
-  ($('opt-voice') as HTMLInputElement).checked = game.settings.voices;
   ($('opt-music') as HTMLInputElement).value = String(game.settings.music);
+  ($('opt-voicevol') as HTMLInputElement).value = String(game.settings.voice);
+  ($('opt-sfx') as HTMLInputElement).value = String(game.settings.sfx);
+  ($('opt-shake') as HTMLInputElement).checked = game.settings.shake;
+  for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
 }
@@ -19,15 +22,37 @@ syncMenu();
 
 $('opt-diff').addEventListener('change', (e) => { game.settings.difficulty = (e.target as HTMLSelectElement).value; game.saveSettings(); });
 $('opt-ctrl').addEventListener('change', (e) => { game.settings.controls = (e.target as HTMLSelectElement).value as any; game.saveSettings(); });
-$('opt-voice').addEventListener('change', (e) => { game.settings.voices = (e.target as HTMLInputElement).checked; game.comms.voices = game.settings.voices; game.saveSettings(); });
-$('opt-music').addEventListener('input', (e) => { game.settings.music = Number((e.target as HTMLInputElement).value); game.audio.setMusicVol(game.settings.music); game.saveSettings(); });
+const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => void) => {
+  let lastPreview = 0;
+  $(id).addEventListener('input', (e) => {
+    game.settings[key] = Number((e.target as HTMLInputElement).value);
+    game.settings.voices = true;
+    game.audio.init();
+    game.applyAudioSettings(); game.saveSettings(); syncMenu();
+    const now = performance.now();
+    if (preview && now - lastPreview > 350) { lastPreview = now; preview(); }
+  });
+};
+onSlider('opt-music', 'music');
+onSlider('opt-voicevol', 'voice', () => { if (game.settings.voice > 0.001) game.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 3, 'preview', 4); });
+onSlider('opt-sfx', 'sfx', () => game.audio.gun(1));
+$('opt-shake').addEventListener('change', (e) => { game.settings.shake = (e.target as HTMLInputElement).checked; game.saveSettings(); });
+
+// options overlay, opened from the main menu or the pause menu
+const options = $('options');
+let optionsFrom: HTMLElement | null = null;
+function openOptions(from: HTMLElement) { optionsFrom = from; syncMenu(); from.classList.remove('show'); options.classList.add('show'); nav.reset(); }
+function closeOptions() { options.classList.remove('show'); optionsFrom?.classList.add('show'); optionsFrom = null; nav.reset(); }
+$('btn-options').addEventListener('click', () => openOptions(menu));
+$('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
+$('btn-options-back').addEventListener('click', closeOptions);
 
 $('btn-start').addEventListener('click', () => {
   menu.classList.remove('show');
   game.buildMission();
   game.startIntro();
 });
-$('btn-resume').addEventListener('click', () => game.togglePause());
+$('btn-resume').addEventListener('click', () => { if (game.state === 'paused') game.togglePause(); });
 $('btn-quit').addEventListener('click', () => game.backToMenu());
 $('btn-again').addEventListener('click', () => game.backToMenu());
 game.onMenu = () => { syncMenu(); menu.classList.add('show'); };
@@ -35,24 +60,82 @@ game.onMenu = () => { syncMenu(); menu.classList.add('show'); };
 // warm up speech voices list
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
-// gamepad: A or Start launches from the menu and restarts from the debrief
-setInterval(() => {
-  const inp = game.input;
-  if (menu.classList.contains('show') && inp.gamepadActive) {
-    let pads: (Gamepad | null)[] = [];
-    try { pads = Array.from(navigator.getGamepads()); } catch { /* blocked */ }
-    const p = pads.find((x) => x);
-    if (p && (p.buttons[0]?.pressed || p.buttons[9]?.pressed)) $('btn-start').click();
+// ---- gamepad (and arrow key) navigation for every overlay menu ----------------
+// Up/down moves the highlight, left/right nudges sliders and dropdowns, A activates, B goes back.
+const nav = (() => {
+  let idx = 0, cur: HTMLElement | null = null, prev: Record<number, boolean> = {}, repeatT = 0, lastDir = '';
+  const overlays = ['options', 'pause', 'debrief', 'menu'];
+  const visible = () => overlays.map((id) => $(id)).find((el) => el.classList.contains('show')) ?? null;
+  const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
+    .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
+  const focus = (list: HTMLElement[]) => {
+    cur?.classList.remove('gp-focus');
+    idx = (idx + list.length) % list.length;
+    cur = list[idx];
+    const target = cur.closest('label') as HTMLElement ?? cur;
+    target.classList.add('gp-focus'); cur = target === cur ? cur : cur;
+    (target as any).scrollIntoView?.({ block: 'nearest' });
+  };
+  const clear = () => { document.querySelectorAll('.gp-focus').forEach((e) => e.classList.remove('gp-focus')); };
+  function act(dir: string, root: HTMLElement) {
+    const list = items(root);
+    if (!list.length) return;
+    const el = list[Math.min(idx, list.length - 1)];
+    if (dir === 'up') { idx--; focus(list); }
+    else if (dir === 'down') { idx++; focus(list); }
+    else if (dir === 'left' || dir === 'right') {
+      const s = dir === 'left' ? -1 : 1;
+      if (el instanceof HTMLInputElement && el.type === 'range') { el.value = String(Math.min(1, Math.max(0, Number(el.value) + s * 0.05))); el.dispatchEvent(new Event('input')); }
+      else if (el instanceof HTMLSelectElement) { el.selectedIndex = (el.selectedIndex + s + el.options.length) % el.options.length; el.dispatchEvent(new Event('change')); }
+      else if (el.tagName === 'BUTTON') { idx += s; focus(list); }
+    } else if (dir === 'a') {
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('change')); }
+      else if (el instanceof HTMLButtonElement) el.click();
+    } else if (dir === 'b') {
+      if (root.id === 'options') closeOptions();
+      else if (root.id === 'pause' && game.state === 'paused') game.togglePause();
+    }
   }
-}, 120);
+  function poll(dt: number) {
+    const root = visible();
+    if (!root) { if (cur) { clear(); cur = null; } return; }
+    let pads: (Gamepad | null)[] = [];
+    try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { /* blocked */ }
+    const p = pads.find((x) => x);
+    const keys = game.input;
+    // edge-triggered buttons
+    const edge = (b: number) => { const now = !!p?.buttons[b]?.pressed; const was = prev[b]; prev[b] = now; return now && !was; };
+    const a = edge(0), b = edge(1), start = edge(9);
+    // held directions repeat
+    const ax = p ? (p.axes[0] ?? 0) : 0, ay = p ? (p.axes[1] ?? 0) : 0;
+    let dir = '';
+    if (p?.buttons[12]?.pressed || ay < -0.6) dir = 'up';
+    else if (p?.buttons[13]?.pressed || ay > 0.6) dir = 'down';
+    else if (p?.buttons[14]?.pressed || ax < -0.6) dir = 'left';
+    else if (p?.buttons[15]?.pressed || ax > 0.6) dir = 'right';
+    if (keys.hit('ArrowUp')) dir = 'up', repeatT = 0, lastDir = '';
+    if (keys.hit('ArrowDown')) dir = 'down', repeatT = 0, lastDir = '';
+    const usingPad = !!p && (a || b || start || dir !== '');
+    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
+    if (dir) {
+      repeatT -= dt;
+      if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }
+    } else { lastDir = ''; repeatT = 0; }
+    if (a && cur) act('a', root);
+    if (b || (root.id === 'options' && keys.hit('Escape'))) act('b', root);
+    // Start launches from the main menu and leaves the debrief (in game it is the pause key)
+    if (start && root.id === 'menu') $('btn-start').click();
+    else if (start && root.id === 'debrief') game.backToMenu();
+  }
+  return { poll, reset: () => { clear(); cur = null; idx = 0; } };
+})();
 
 let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   try {
-    if (document.getElementById('debrief')!.classList.contains('show') && game.input.hit('GamepadA', 'GamepadStart')) game.backToMenu();
-    else if (game.state === 'paused' && game.input.hit('GamepadA')) game.togglePause();
+    nav.poll(dt);
     game.update(dt);
   } catch (err) { console.error(err); }
   requestAnimationFrame(frame);

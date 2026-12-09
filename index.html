@@ -56,13 +56,8 @@
         <label>Difficulty
           <select id="opt-diff"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="ace">Ace</option></select>
         </label>
-        <label class="ctrl-opt">Controls
-          <select id="opt-ctrl"><option value="classic">Classic (rotate + thrust)</option><option value="direct">Direct (move where you point)</option></select>
-        </label>
-        <label>Voice-overs <input type="checkbox" id="opt-voice" /></label>
-        <label>Music <input type="range" id="opt-music" min="0" max="1" step="0.05" /></label>
       </div>
-      <button id="btn-start">LAUNCH</button>
+      <div class="menu-btns"><button id="btn-start">LAUNCH</button><button id="btn-options" class="ghost">OPTIONS</button></div>
       <div class="howto">
         <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb FLARE to decoy missiles and TURBO for a speed boost. Landscape works best.</div>
         <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B bomb · LB or LT flares · X or left stick click turbo · Start pause</div>
@@ -74,7 +69,22 @@
     </div>
   </div>
 
-  <div id="pause"><div class="menu-inner small"><h2>PAUSED</h2><button id="btn-resume">RESUME</button><button id="btn-quit" class="ghost">ABANDON MISSION</button></div></div>
+  <div id="pause"><div class="menu-inner small"><h2>PAUSED</h2><button id="btn-resume">RESUME</button><button id="btn-pause-options" class="ghost">OPTIONS</button><button id="btn-quit" class="ghost">ABANDON MISSION</button></div></div>
+
+  <div id="options"><div class="menu-inner small">
+    <h2>OPTIONS</h2>
+    <div class="sliders">
+      <label class="slider">Music <input type="range" id="opt-music" min="0" max="1" step="0.05" /><span class="val" id="val-music"></span></label>
+      <label class="slider">Voice <input type="range" id="opt-voicevol" min="0" max="1" step="0.05" /><span class="val" id="val-voicevol"></span></label>
+      <label class="slider">Sound effects <input type="range" id="opt-sfx" min="0" max="1" step="0.05" /><span class="val" id="val-sfx"></span></label>
+      <label class="check">Screen shake <input type="checkbox" id="opt-shake" /></label>
+      <label class="ctrl-opt select">Keyboard controls
+        <select id="opt-ctrl"><option value="classic">Classic (rotate + thrust)</option><option value="direct">Direct (move where you point)</option></select>
+      </label>
+    </div>
+    <button id="btn-options-back">BACK</button>
+    <div class="opt-hint">Settings are saved automatically.</div>
+  </div></div>
 
   <div id="debrief">
     <div class="menu-inner">

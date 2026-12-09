@@ -12,6 +12,8 @@ export class Audio {
   master!: GainNode;
   musicBus!: GainNode;
   sfxBus!: GainNode;
+  voiceBus!: GainNode;
+  voiceVol = 1;
   noise!: AudioBuffer;
   private rotorGain?: GainNode;
   private rotorFilter?: BiquadFilterNode;
@@ -35,6 +37,7 @@ export class Audio {
     this.master.connect(comp); comp.connect(ctx.destination);
     this.musicBus = ctx.createGain(); this.musicBus.gain.value = this.musicVol; this.musicBus.connect(this.master);
     this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = this.sfxVol; this.sfxBus.connect(this.master);
+    this.voiceBus = ctx.createGain(); this.voiceBus.gain.value = this.voiceVol; this.voiceBus.connect(this.master);
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -49,6 +52,8 @@ export class Audio {
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.t, 0.05);
   }
   setMusicVol(v: number) { this.musicVol = v; if (this.ctx) this.musicBus.gain.setTargetAtTime(v * this.duck, this.t, 0.1); }
+  setSfxVol(v: number) { this.sfxVol = v; if (this.ctx) this.sfxBus.gain.setTargetAtTime(v, this.t, 0.05); }
+  setVoiceVol(v: number) { this.voiceVol = v; if (this.ctx) this.voiceBus.gain.setTargetAtTime(v, this.t, 0.05); }
   setDuck(on: boolean) {
     this.duck = on ? 0.45 : 1;
     if (this.ctx) this.musicBus.gain.setTargetAtTime(this.musicVol * this.duck, this.t, 0.25);

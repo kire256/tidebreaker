@@ -24,6 +24,9 @@ export interface Settings {
   controls: 'classic' | 'direct';
   voices: boolean;
   music: number;
+  sfx: number;
+  voice: number;
+  shake: boolean;
   difficulty: string;
   camera: 'tactical' | 'chase';
 }
@@ -88,7 +91,7 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const mobile = window.matchMedia?.('(pointer: coarse)').matches;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.5));
@@ -126,10 +129,17 @@ export class Game {
     this.projRenderer = new ProjectileRenderer(this.scene);
     this.comms = new Comms(this.audio);
     this.comms.voices = this.settings.voices;
+    this.applyAudioSettings();
     this.hud = new HUD(this);
     this.buildMission();
   }
 
+  applyAudioSettings() {
+    const s = this.settings;
+    this.audio.musicVol = s.music; this.audio.setMusicVol(s.music);
+    this.audio.setSfxVol(s.sfx); this.audio.setVoiceVol(s.voice);
+    this.comms.voices = s.voices && s.voice > 0.001;
+  }
   saveSettings() { store.set('tidebreaker.settings', JSON.stringify(this.settings)); }
   freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0, missiles: 0, flares: 0 }; }
 
@@ -493,7 +503,7 @@ export class Game {
   }
 
   vol(x: number, z: number) { return distVol(dist(this.camTarget.x, this.camTarget.z, x, z), 1000); }
-  shake(n: number) { this.shakeAmt = Math.min(2.5, this.shakeAmt + n); }
+  shake(n: number) { if (!this.settings.shake) return; this.shakeAmt = Math.min(2.5, this.shakeAmt + n); }
 
   // ---------------------------------------------------------------------------
   // Flow
@@ -636,7 +646,7 @@ export class Game {
     document.body.classList.toggle('playing', this.state === 'playing');
     this.clock += rawDt;
     if (inp.hit('KeyM')) this.audio.setMuted(!this.audio.muted);
-    if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused')) this.togglePause();
+    if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused') && !document.getElementById('options')?.classList.contains('show')) this.togglePause();
     if (inp.hit('KeyC') && this.state === 'playing') { this.settings.camera = this.settings.camera === 'chase' ? 'tactical' : 'chase'; this.saveSettings(); }
     if (this.state === 'paused') { this.render(); inp.endFrame(); return; }
 
@@ -802,7 +812,7 @@ export class Game {
     const c = this.cine!;
     const shotLen = 8.5;
     const idx = Math.floor(c.t / shotLen);
-    if (this.input.hit('Space', 'Enter', 'Escape', 'Tap', 'GamepadA', 'GamepadStart') || idx >= this.introShots.length) { this.startPlaying(); return; }
+    if ((c.t > 0.5 && this.input.hit('Space', 'Enter', 'Escape', 'Tap', 'GamepadA', 'GamepadStart')) || idx >= this.introShots.length) { this.startPlaying(); return; }
     const shot = this.introShots[idx];
     if (idx !== c.phase) {
       c.phase = idx;
