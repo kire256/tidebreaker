@@ -190,6 +190,21 @@
   "text": "Out of bombs, returning to Meridian."
  },
  {
+  "id": "1b7253b2",
+  "speaker": "pilot",
+  "text": "Flares, flares!"
+ },
+ {
+  "id": "f1273197",
+  "speaker": "pilot",
+  "text": "Countermeasures out!"
+ },
+ {
+  "id": "6e041d97",
+  "speaker": "pilot",
+  "text": "Last flares gone."
+ },
+ {
   "id": "3656a215",
   "speaker": "pilot",
   "text": "I am hit bad, need to get back to the boat!"

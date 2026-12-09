@@ -27,6 +27,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; fon
 .heli-ico { display: inline-block; width: 18px; height: 10px; margin-right: 4px; background: #ffd27f; clip-path: polygon(0 40%, 60% 40%, 70% 0, 100% 30%, 100% 80%, 60% 100%, 20% 70%, 0 60%); }
 .bomb { display: inline-block; width: 8px; height: 13px; margin-right: 3px; border-radius: 4px 4px 2px 2px; background: rgba(255,255,255,0.15); }
 .bomb.on { background: #f08a24; box-shadow: 0 0 4px #f08a24; }
+#flares.flash { animation: flashred 0.5s 2; }
+.flare { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: rgba(255,255,255,0.15); }
+.flare.on { background: #ffe08a; box-shadow: 0 0 6px #ffd060; }
 #bombs.flash { animation: flashred 0.5s 2; }
 .fpip { display: inline-block; width: 16px; height: 16px; margin: 0 3px; border-radius: 3px; }
 .fpip.alive { background: #d2452b; box-shadow: 0 0 6px #ff6a3a; }
@@ -122,6 +125,8 @@ body.touch.playing #touch { display: block; }
 .t-knob { position: absolute; left: 35px; top: 35px; width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,0.5); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
 .t-stick.right .t-knob { background: rgba(255,150,80,0.7); }
 #t-bomb { position: absolute; right: 20px; bottom: 90px; width: 82px; height: 82px; border-radius: 50%; background: rgba(240,138,36,0.5); border: 2px solid rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; letter-spacing: 0.08em; color: #fff; text-shadow: 0 1px 3px #000; }
+#t-flare { position: absolute; right: 116px; bottom: 60px; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,214,110,0.42); border: 2px solid rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; letter-spacing: 0.06em; color: #fff; text-shadow: 0 1px 3px #000; }
+#t-flare.down { transform: scale(0.92); background: rgba(255,214,110,0.8); }
 #t-bomb.down { transform: scale(0.92); background: rgba(240,138,36,0.85); }
 #t-pause { position: absolute; right: 20px; top: 150px; width: 44px; height: 44px; border-radius: 10px; background: rgba(8,20,32,0.6); border: 1px solid rgba(160,210,240,0.4); color: #cfe6f2; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; }
 #t-hint-l, #t-hint-r { position: absolute; bottom: 24px; color: rgba(255,255,255,0.55); font-weight: 800; font-size: 12px; letter-spacing: 0.2em; pointer-events: none; animation: fadehint 9s forwards; }
@@ -161,4 +166,5 @@ body.touch .kb-only { display: none; }
   .opts { grid-template-columns: 1fr; }
   #hud-top { top: auto; bottom: 30px; transform: translateX(-50%) scale(0.62); transform-origin: bottom center; }
   #t-bomb { bottom: 120px; }
+  #t-flare { bottom: 90px; }
 }

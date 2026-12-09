@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type ProjKind = 'bullet' | 'bomb' | 'flak' | 'shell' | 'missile' | 'jetgun' | 'bshell' | 'abomb' | 'ciws';
+export type ProjKind = 'bullet' | 'bomb' | 'flak' | 'shell' | 'missile' | 'jetgun' | 'bshell' | 'abomb' | 'ciws' | 'flare';
 export type Team = 'player' | 'enemy' | 'friend';
 
 export interface Proj {
@@ -15,6 +15,8 @@ export interface Proj {
   // ballistic arc target (battleship shells)
   tx?: number; tz?: number; arc?: number;
   speed?: number;
+  /** missile: flare it is chasing; lost = decoyed and no longer tracking the gunship */
+  decoy?: Proj; lost?: boolean;
   dead?: boolean;
 }
 
@@ -28,6 +30,7 @@ const VIS: Record<ProjKind, { geo: 'tracer' | 'ball' | 'bomb' | 'missile'; color
   bomb: { geo: 'bomb', color: 0x2a2a2a, scale: [1, 1, 1] },
   abomb: { geo: 'bomb', color: 0x4a1a10, scale: [1.3, 1.3, 1.3] },
   missile: { geo: 'missile', color: 0xeeeeee, scale: [1, 1, 1] },
+  flare: { geo: 'ball', color: 0xfff0c0, scale: [1.6, 1.6, 1.6] },
 };
 
 export class ProjectileRenderer {

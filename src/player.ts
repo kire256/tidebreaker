@@ -17,6 +17,7 @@ export class Player {
   alt = DECK_Y + 3;
   hp = 100; maxHp = 100;
   bombs = 9; maxBombs = 9;
+  flares = 4; maxFlares = 4; flareCd = 0;
   state: PlayerState = 'landed';
   gunCd = 0; bombCd = 0; side = 1;
   invuln = 0;
@@ -48,6 +49,7 @@ export class Player {
     this.alt = DECK_Y + 3;
     this.hp = this.maxHp;
     this.bombs = this.maxBombs;
+    this.flares = this.maxFlares;
     this.state = 'landed';
     this.invuln = 2;
     this.obj.visible = true;
@@ -66,9 +68,9 @@ export class Player {
     if (this.state === 'crashing') { this.updateCrash(dt); return; }
     if (this.state === 'dead') return;
 
-    let thrust = 0, turn = 0, wantFire = false, wantBomb = false;
+    let thrust = 0, turn = 0, wantFire = false, wantBomb = false, wantFlare = false;
     if (inp && this.state !== 'auto') {
-      wantFire = inp.fire; wantBomb = inp.bomb;
+      wantFire = inp.fire; wantBomb = inp.bomb; wantFlare = inp.flare;
       const classic = g.settings.controls === 'classic' && !inp.stickMode;
       if (classic) {
         thrust = clamp(inp.thrust, -1, 1); turn = clamp(inp.turn, -1, 1);
@@ -126,8 +128,9 @@ export class Player {
       // rearm & repair
       if (g.state === 'playing') {
         this.rearmT -= dt;
-        if (this.rearmT <= 0 && (this.bombs < this.maxBombs || this.hp < this.maxHp)) {
+        if (this.rearmT <= 0 && (this.bombs < this.maxBombs || this.hp < this.maxHp || this.flares < this.maxFlares)) {
           this.rearmT = 0.22;
+          if (this.flares < this.maxFlares) this.flares++;
           if (this.bombs < this.maxBombs) { this.bombs++; g.audio.rearm(); }
           this.hp = Math.min(this.maxHp, this.hp + 6);
           if (this.bombs === this.maxBombs && this.hp >= this.maxHp) g.comms.say('control', ['Kestrel, you are rearmed and refuelled. Good hunting.', 'Ordnance loaded. You are clear to lift.', 'Deck crew reports all green, Kestrel.'], 0, 'rearmed', 20);
@@ -164,7 +167,7 @@ export class Player {
     }
 
     // weapons
-    this.gunCd -= dt; this.bombCd -= dt;
+    this.gunCd -= dt; this.bombCd -= dt; this.flareCd -= dt;
     const canShoot = this.state === 'flying' && g.state === 'playing';
     if (canShoot && wantFire && this.gunCd <= 0) {
       this.gunCd = 0.085;
@@ -187,6 +190,16 @@ export class Player {
         g.stats.bombs++;
         if (this.bombs === 0) g.comms.say('pilot', ['Winchester on bombs. Heading home.', 'Out of bombs, returning to Meridian.'], 0, 'nobombs', 30);
       } else if (this.bombs === 0) g.hud.flashBombs();
+    }
+
+    if (canShoot && wantFlare) {
+      if (this.flares > 0 && this.flareCd <= 0) {
+        this.flareCd = 1;
+        this.flares--;
+        const fooled = g.dropFlares(this.x, this.z, this.vx, this.vz, this.heading);
+        if (fooled > 0) g.comms.say('pilot', ['Flares, flares!', 'Countermeasures out!'], 0, 'flare', 8);
+        if (this.flares === 0) g.comms.say('pilot', 'Last flares gone.', 0, 'noflare', 40);
+      } else if (this.flares === 0) g.hud.flashFlares();
     }
 
     // visual attitude

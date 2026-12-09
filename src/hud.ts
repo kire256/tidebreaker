@@ -57,6 +57,7 @@ export class HUD {
   hurt() { this.hurtT = 0.35; }
   missileWarning() { this.missileT = 1.5; this.g.audio.warn(); }
   flashCarrier() { this.carrierFlashT = 0.5; }
+  flashFlares() { $('flares').classList.remove('flash'); void ($('flares') as HTMLElement).offsetWidth; $('flares').classList.add('flash'); }
   flashBombs() { $('bombs').classList.remove('flash'); void ($('bombs') as HTMLElement).offsetWidth; $('bombs').classList.add('flash'); }
 
   float(x: number, y: number, z: number, text: string, cls = '') {
@@ -76,6 +77,7 @@ export class HUD {
     hb.style.width = `${hpFrac * 100}%`;
     hb.style.background = hpFrac > 0.5 ? '#5fe08a' : hpFrac > 0.25 ? '#f2c230' : '#ff4a3a';
     $('bombs').innerHTML = Array.from({ length: p.maxBombs }, (_, i) => `<span class="bomb ${i < p.bombs ? 'on' : ''}"></span>`).join('');
+    $('flares').innerHTML = Array.from({ length: p.maxFlares }, (_, i) => `<span class="flare ${i < p.flares ? 'on' : ''}"></span>`).join('');
     $('score').textContent = g.score.toLocaleString();
     // objectives
     $('foundries').innerHTML = g.factories.map((f) => `<span class="fpip ${f.alive ? 'alive' : 'dead'}" title="${f.label}"></span>`).join('');
@@ -96,7 +98,7 @@ export class HUD {
     $('clock').textContent = fmtTime(g.time);
     // status line
     let status = '';
-    if (p.state === 'landed') status = p.bombs < p.maxBombs || p.hp < p.maxHp ? 'ON DECK — REARMING & REPAIRING' : 'ON DECK — READY. THRUST TO LIFT OFF';
+    if (p.state === 'landed') status = p.bombs < p.maxBombs || p.hp < p.maxHp || p.flares < p.maxFlares ? 'ON DECK — REARMING & REPAIRING' : 'ON DECK — READY. THRUST TO LIFT OFF';
     else if (p.state === 'landing') status = 'LANDING';
     else if (p.bombs === 0) status = 'OUT OF BOMBS — RETURN TO MERIDIAN';
     else if (p.hp < 35) status = 'DAMAGE CRITICAL — RETURN TO MERIDIAN';

@@ -102,6 +102,7 @@ export class Audio {
   flak(vol = 1) { this.burst(0.18 * vol, 0.18, 'lowpass', 1200, 200); }
   enemyShot(vol = 1) { this.burst(0.1 * vol, 0.12, 'highpass', 1800, 900); this.tone(0.05 * vol, 0.1, 'triangle', 420, 200); }
   missile(vol = 1) { this.burst(0.15 * vol, 0.9, 'bandpass', 600, 2500, 2); }
+  flare(vol = 1) { this.burst(0.22 * vol, 0.35, 'highpass', 2600, 1400); this.tone(0.08 * vol, 0.25, 'triangle', 900, 1800); this.burst(0.12 * vol, 0.6, 'bandpass', 3000, 900, 1.5, 0.08); }
   hitPlayer() { this.burst(0.3, 0.15, 'highpass', 3000, 800); this.tone(0.1, 0.12, 'square', 120, 60); }
   rearm() { [0, 0.08, 0.16].forEach((w, i) => this.tone(0.1, 0.1, 'square', mtof(76 + i * 4), undefined, w)); }
   pickup() { [0, 0.07, 0.14, 0.21].forEach((w, i) => this.tone(0.12, 0.12, 'triangle', mtof(72 + [0, 4, 7, 12][i]), undefined, w)); }

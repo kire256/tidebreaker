@@ -13,7 +13,7 @@ import {
 } from './entities';
 import { setNightLevel, makeFishingBoat } from './models';
 import {
-  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, WORLD_HALF, WRAP,
+  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
 } from './world';
 import { angleTo, clamp, dist, lerp, rand, pick, fmtTime, store } from './util';
 
@@ -122,7 +122,7 @@ export class Game {
   }
 
   saveSettings() { store.set('tidebreaker.settings', JSON.stringify(this.settings)); }
-  freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0 }; }
+  freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0, missiles: 0, flares: 0 }; }
 
   // ---------------------------------------------------------------------------
   // World setup
@@ -238,6 +238,26 @@ export class Game {
     }
   }
 
+  /** pop a flare salvo behind the gunship; most missiles in range break lock and chase a flare */
+  dropFlares(x: number, z: number, vx: number, vz: number, heading: number) {
+    const flares: Proj[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = heading + Math.PI + (i - 2.5) * 0.45 + rand(-0.1, 0.1), sp = rand(35, 60);
+      flares.push(this.fire({ kind: 'flare', team: 'player', x, y: ALT - 2, z, vx: vx * 0.4 + Math.sin(a) * sp, vy: rand(4, 12), vz: vz * 0.4 + Math.cos(a) * sp, life: rand(2.6, 3.4), dmg: 0 }));
+    }
+    let fooled = 0;
+    for (const m of this.projs) {
+      if (m.kind !== 'missile' || m.dead || m.lost || m.decoy) continue;
+      if (wrapDist(m.x, m.z, x, z) > 520 || Math.random() > 0.9) continue;
+      m.decoy = flares[Math.floor(Math.random() * flares.length)];
+      fooled++;
+    }
+    this.particles.flash(x, ALT, z, 10, 0xffe0a0);
+    this.audio.flare(0.8);
+    this.stats.flares++;
+    return fooled;
+  }
+
   private updateProjectiles(dt: number) {
     const pl = this.player;
     for (const p of this.projs) {
@@ -265,8 +285,10 @@ export class Game {
         case 'missile': {
           const sp = Math.hypot(p.vx, p.vz);
           let h = Math.atan2(p.vx, p.vz);
-          if (pl.targetable) {
-            const want = wrapAngleTo(p.x, p.z, pl.x, pl.z);
+          if (p.decoy && p.decoy.dead) { p.decoy = undefined; p.lost = true; }
+          const tgt = p.decoy ?? (pl.targetable && !p.lost ? pl : null);
+          if (tgt) {
+            const want = wrapAngleTo(p.x, p.z, tgt.x, tgt.z);
             let d = want - h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
             h += clamp(d, -1.7 * dt, 1.7 * dt);
           }
@@ -275,8 +297,17 @@ export class Game {
           p.x = wrapCoord(p.x + p.vx * dt); p.z = wrapCoord(p.z + p.vz * dt);
           p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
           if (Math.random() < dt * 40) this.particles.trail(p.x, p.y, p.z, 0xe0e0e0, 1.4);
-          if (pl.targetable && dist(p.x, p.z, pl.x, pl.z) < 6) { p.dead = true; pl.damage(p.dmg); this.particles.explosion(p.x, p.y, p.z, 0.6); }
+          if (p.decoy && wrapDist(p.x, p.z, p.decoy.x, p.decoy.z) < 7) { p.dead = true; this.particles.explosion(p.x, p.y, p.z, 0.5); this.audio.explosion(0.5, this.vol(p.x, p.z)); }
+          else if (!p.lost && pl.targetable && dist(p.x, p.z, pl.x, pl.z) < 6) { p.dead = true; pl.damage(p.dmg); this.particles.explosion(p.x, p.y, p.z, 0.6); }
           else if (p.life <= 0) { p.dead = true; this.particles.explosion(p.x, p.y, p.z, 0.4); }
+          break;
+        }
+        case 'flare': {
+          const k = 1 - dt * 1.6;
+          p.vx *= k; p.vz *= k; p.vy -= 9 * dt;
+          p.x = wrapCoord(p.x + p.vx * dt); p.y += p.vy * dt; p.z = wrapCoord(p.z + p.vz * dt);
+          if (Math.random() < dt * 30) this.particles.trail(p.x, p.y, p.z, 0xfff4e0, 1.1);
+          if (Math.random() < dt * 20) this.particles.flash(p.x, p.y, p.z, 3.5, 0xffd890);
           break;
         }
         case 'bshell': {
@@ -298,6 +329,16 @@ export class Game {
           p.x += p.vx * dt; p.z += p.vz * dt;
           p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
           if (p.team === 'player') {
+            for (const m of this.projs) {
+              if (m.kind !== 'missile' || m.dead || wrapDist(p.x, p.z, m.x, m.z) > 5) continue;
+              p.dead = m.dead = true;
+              this.particles.explosion(m.x, m.y, m.z, 0.5);
+              this.audio.explosion(0.5, this.vol(m.x, m.z));
+              this.addScore(25, m.x, m.y + 6, m.z, 'MISSILE');
+              this.stats.missiles++;
+              break;
+            }
+            if (p.dead) break;
             for (const e of this.entities) {
               if (!e.alive || e.team === 'friend') continue;
               if (e.hitTest(p.x, p.z, 1.5)) {
@@ -547,6 +588,7 @@ export class Game {
       ${row('Aircraft downed', s.aircraft)}
       ${row('Ground & naval units destroyed', s.ground)}
       ${row('Bombs dropped', s.bombs)}
+      ${row('Missiles shot down', s.missiles)}
       ${row('Gunships lost', s.deaths)}
       ${row('Civilian targets hit', s.civilians)}
       ${row('Meridian hull', `${Math.max(0, Math.round(this.carrier.hp))}%`)}
