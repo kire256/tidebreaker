@@ -22,6 +22,8 @@ class Pool {
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    // translucent effects draw in the late (water) pass so the sea doesn't tint them
+    if ((material as THREE.Material).transparent) this.mesh.layers.set(1);
     scene.add(this.mesh);
   }
   add(p: P) {

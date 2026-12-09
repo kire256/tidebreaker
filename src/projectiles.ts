@@ -51,6 +51,7 @@ export class ProjectileRenderer {
       im.setColorAt(0, new THREE.Color());
       im.frustumCulled = false;
       im.count = 0;
+      if (glow) im.layers.set(1);
       scene.add(im);
       this.meshes[k] = im;
     }

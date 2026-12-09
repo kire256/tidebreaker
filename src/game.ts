@@ -13,7 +13,7 @@ import {
 } from './entities';
 import { setNightLevel, makeFishingBoat } from './models';
 import {
-  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord,
+  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, WORLD_HALF, WRAP,
 } from './world';
 import { angleTo, clamp, dist, lerp, rand, pick, fmtTime, store } from './util';
 
@@ -106,6 +106,9 @@ export class Game {
     this.env = new Environment(this.scene);
     this.scene.add(buildTerrain());
     this.water = new Water();
+    this.water.mesh.layers.set(1);
+    this.env.sun.layers.enable(1);
+    this.env.hemi.layers.enable(1);
     this.scene.add(this.water.mesh);
     this.particles = new Particles(this.scene);
     this.projRenderer = new ProjectileRenderer(this.scene);
@@ -635,8 +638,44 @@ export class Game {
     return pick(FLAVOR);
   }
 
+  /**
+   * The map is a torus. Near an edge the scene is drawn again with the camera shifted by one map
+   * width, so the far side of the world shows up across the seam and crossing it is invisible.
+   */
   private render() {
-    this.renderer.render(this.scene, this.camera);
+    const r = this.renderer, cam = this.camera, H = WORLD_HALF, R = 2100;
+    r.autoClear = false;
+    r.setClearColor(this.env.clearColor);
+    r.clear();
+    const t = this.camTarget;
+    const sx = t.x > H - R ? 1 : t.x < -H + R ? -1 : 0;
+    const sz = t.z > H - R ? 1 : t.z < -H + R ? -1 : 0;
+    const offs: [number, number][] = [[0, 0]];
+    if (sx) offs.push([sx, 0]);
+    if (sz) offs.push([0, sz]);
+    if (sx && sz) offs.push([sx, sz]);
+    const camPos = cam.position.clone();
+    const sun = this.env.sun, sunPos = sun.position.clone(), sunTgt = sun.target.position.clone();
+    const place = (ox: number, oz: number) => {
+      const dx = ox * WRAP, dz = oz * WRAP;
+      // shifting the camera by -offset shows the world as if it were moved by +offset
+      cam.position.set(camPos.x - dx, camPos.y, camPos.z - dz);
+      cam.updateMatrixWorld();
+      sun.position.set(sunPos.x - dx, sunPos.y, sunPos.z - dz);
+      sun.target.position.set(sunTgt.x - dx, sunTgt.y, sunTgt.z - dz);
+      sun.target.updateMatrixWorld();
+    };
+    // 1) everything except the water, for every image of the world (home image last so its shadow map stays)
+    const order = offs.slice(1).concat([offs[0]]);
+    r.shadowMap.autoUpdate = false;
+    cam.layers.set(0);
+    for (const [ox, oz] of order) { place(ox, oz); r.shadowMap.needsUpdate = true; r.render(this.scene, cam); }
+    // 2) the translucent water last, so no image's water hides the sea floor of a neighbouring image
+    cam.layers.set(1);
+    for (const [ox, oz] of order) { place(ox, oz); r.render(this.scene, cam); }
+    cam.layers.set(0);
+    cam.position.copy(camPos); cam.updateMatrixWorld();
+    sun.position.copy(sunPos); sun.target.position.copy(sunTgt); sun.target.updateMatrixWorld();
   }
 
   private updateCamera(dt: number) {

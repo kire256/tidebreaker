@@ -33,6 +33,7 @@ export class Player {
     this.light = new THREE.SpotLight(0xfff2d0, 0, 260, 0.38, 0.5, 1.2);
     this.light.position.set(0, -1, 5);
     this.light.target.position.set(0, -30, 55);
+    this.light.layers.enable(1);
     this.obj.add(this.light, this.light.target);
     g.scene.add(this.obj);
   }

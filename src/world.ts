@@ -151,7 +151,7 @@ export class Water {
   mesh: THREE.Mesh;
   uniforms = { uTime: { value: 0 } };
   constructor() {
-    const geo = new THREE.PlaneGeometry(13000, 13000, 220, 220);
+    const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, 240, 240);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshPhongMaterial({
       color: 0x1d7fa6, transparent: true, opacity: 0.8, flatShading: true,
@@ -163,7 +163,8 @@ export class Water {
         '#include <begin_vertex>',
         `#include <begin_vertex>
          float wx = position.x, wz = position.z;
-         transformed.y += sin(wx*0.021 + uTime*1.3)*1.1 + cos(wz*0.027 + uTime*1.05)*0.9 + sin((wx+wz)*0.045 + uTime*2.1)*0.35;`
+         // wave numbers are whole multiples of 2*PI/5400 so the water tiles seamlessly across the wrapped edges
+         transformed.y += sin(wx*0.0209440 + uTime*1.3)*1.1 + cos(wz*0.0267617 + uTime*1.05)*0.9 + sin((wx+wz)*0.0453786 + uTime*2.1)*0.35;`
       );
     };
     this.mesh = new THREE.Mesh(geo, mat);
@@ -183,6 +184,7 @@ export class Environment {
   night = 0;
   frozen = false;
   private fogColor = new THREE.Color();
+  clearColor = new THREE.Color(0x9fd0ee);
   constructor(private scene: THREE.Scene) {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -211,7 +213,7 @@ export class Environment {
     this.hemi.groundColor.set(0x50603a).lerp(new THREE.Color(0x1a1f30), this.night);
     this.fogColor.set(0x9fd0ee).lerp(new THREE.Color(0xf2a36b), golden * 0.7).lerp(new THREE.Color(0x0d1430), this.night);
     (this.scene.fog as THREE.Fog).color.copy(this.fogColor);
-    this.scene.background = this.fogColor;
+    this.clearColor.copy(this.fogColor);
   }
 }
 
