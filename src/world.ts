@@ -149,28 +149,129 @@ export function buildTerrain(): THREE.Mesh {
 
 export class Water {
   mesh: THREE.Mesh;
-  uniforms = { uTime: { value: 0 } };
-  constructor() {
-    const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, 240, 240);
+  uniforms = {
+    uTime: { value: 0 },
+    uRain: { value: 0 },
+    uSky: { value: new THREE.Color(0x9fd0ee) },
+    uDepth: { value: null as THREE.DataTexture | null },
+  };
+  constructor(segments = 240) {
+    const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, segments, segments);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshPhongMaterial({
-      color: 0x1d7fa6, transparent: true, opacity: 0.8, flatShading: true,
-      shininess: 90, specular: 0x88bbdd,
-    });
+    this.uniforms.uDepth.value = Water.bakeDepth(384);
+    const mat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, shininess: 140, specular: 0xbfdcef });
     mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = this.uniforms.uTime;
-      shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+      Object.assign(shader.uniforms, this.uniforms);
+      // Every wave number is a whole multiple of K = 2*PI/5400 (with integer direction vectors) so the
+      // surface tiles exactly across the wrapped map edges.
+      const waves = /* glsl */ `
+        uniform float uTime; uniform float uRain;
+        varying vec3 vWPos; varying vec3 vWaveN;
+        const float K = 0.00116355;
+        // dir (integer), k multiple, amplitude, speed
+        void wave(vec2 p, vec2 d, float n, float A, float w, inout float h, inout vec2 g) {
+          float k = n * K; float ph = dot(p, d) * k + uTime * w;
+          h += A * sin(ph); g += A * k * cos(ph) * d;
+        }`;
+      shader.vertexShader = waves + '\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-         float wx = position.x, wz = position.z;
-         // wave numbers are whole multiples of 2*PI/5400 so the water tiles seamlessly across the wrapped edges
-         transformed.y += sin(wx*0.0209440 + uTime*1.3)*1.1 + cos(wz*0.0267617 + uTime*1.05)*0.9 + sin((wx+wz)*0.0453786 + uTime*2.1)*0.35;`
+         vec2 p = position.xz; float h = 0.0; vec2 g = vec2(0.0);
+         float amp = 1.0 + uRain * 0.7;
+         wave(p, vec2(1.0, 0.0), 18.0, 1.1 * amp, 1.3, h, g);
+         wave(p, vec2(0.0, 1.0), 23.0, 0.9 * amp, 1.05, h, g);
+         wave(p, vec2(1.0, 1.0), 39.0, 0.35 * amp, 2.1, h, g);
+         wave(p, vec2(2.0, -1.0), 31.0, 0.45 * amp, 1.6, h, g);
+         wave(p, vec2(-1.0, 3.0), 29.0, 0.25 * amp, 2.4, h, g);
+         transformed.y += h;
+         vWPos = vec3(p.x, h, p.y);
+         vWaveN = normalize(vec3(-g.x, 1.0, -g.y));`,
       );
+      shader.fragmentShader = /* glsl */ `
+        uniform float uTime; uniform float uRain; uniform vec3 uSky; uniform sampler2D uDepth;
+        varying vec3 vWPos; varying vec3 vWaveN;
+        const float K = 0.00116355;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        // smooth value noise on a 12.5-unit lattice that repeats every 432 cells (= the 5400 map)
+        float vn(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          float a = hash(mod(i, 432.0)), b = hash(mod(i + vec2(1.0, 0.0), 432.0));
+          float c = hash(mod(i + vec2(0.0, 1.0), 432.0)), d = hash(mod(i + vec2(1.0, 1.0), 432.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        // small ripples: gradient of a few short sine waves (tiling multiples again)
+        vec2 ripples(vec2 p) {
+          vec2 g = vec2(0.0);
+          vec2 d0 = vec2(3.0, 1.0), d1 = vec2(-1.0, 2.0), d2 = vec2(2.0, -3.0), d3 = vec2(-3.0, -2.0);
+          float t = uTime;
+          float m = vn(p / 12.5) * 6.2831;
+          g += d0 * cos(dot(p, d0) * K * 110.0 + t * 2.3 + m) * 0.022;
+          g += d1 * cos(dot(p, d1) * K * 170.0 + t * 2.9 - m) * 0.018;
+          g += d2 * cos(dot(p, d2) * K * 90.0 - t * 1.9 + m * 0.5) * 0.016;
+          g += d3 * cos(dot(p, d3) * K * 140.0 + t * 3.4) * 0.012;
+          return g * (0.6 + 0.8 * vn(p / 25.0 + 17.0)) * (1.0 + uRain * 1.4);
+        }
+        // expanding rings where raindrops land (6-unit cells divide the 5400 map evenly)
+        vec2 rainRings(vec2 p) {
+          vec2 cell = floor(p / 6.0), f = fract(p / 6.0) - 0.5;
+          float r = hash(cell);
+          vec2 off = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.5 - 0.25;
+          float ph = fract(uTime * (0.8 + r * 0.6) + r);
+          vec2 v = (f - off) * 6.0; float d = length(v);
+          float ring = sin((d - ph * 2.6) * 6.0) * smoothstep(0.9, 0.0, abs(d - ph * 2.6)) * (1.0 - ph);
+          return d > 0.001 ? v / d * ring * 0.6 : vec2(0.0);
+        }
+      ` + shader.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 duv = (vWPos.xz + ${WORLD_HALF.toFixed(1)}) / ${(WORLD_HALF * 2).toFixed(1)};
+          float shallow = texture2D(uDepth, duv).r;
+          vec3 deep = mix(vec3(0.035, 0.24, 0.40), vec3(0.10, 0.20, 0.26), uRain * 0.6);
+          vec3 mid = vec3(0.07, 0.45, 0.62), shoal = vec3(0.22, 0.72, 0.70);
+          vec3 wc = mix(deep, mid, smoothstep(0.0, 0.55, shallow));
+          wc = mix(wc, shoal, smoothstep(0.55, 0.92, shallow));
+          // surf: bands that roll toward the beach, broken up by noise
+          float surfN = vn(vWPos.xz / 12.5 + 40.0) * 0.6;
+          float band = sin(shallow * 34.0 - uTime * 2.2 + surfN * 6.0) * 0.5 + 0.5;
+          float foam = smoothstep(0.80, 0.97, shallow) * smoothstep(0.55, 0.9, band);
+          foam = max(foam, smoothstep(0.955, 1.0, shallow));
+          // whitecaps on wave crests, more in a storm
+          float capN = vn(vWPos.xz / 12.5 + vec2(uTime * 0.07, uTime * 0.04));
+          foam = max(foam, smoothstep(0.74 - uRain * 0.08, 0.86, capN) * smoothstep(0.8, 2.2 + uRain, vWPos.y) * (0.12 + uRain * 0.55));
+          diffuseColor.rgb = mix(wc, vec3(0.94, 0.97, 1.0), foam);
+          diffuseColor.a = mix(0.93, 0.62, smoothstep(0.5, 0.97, shallow)) + foam * 0.3;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec2 rg = ripples(vWPos.xz) + rainRings(vWPos.xz) * uRain;
+          vec3 wn = normalize(vWaveN + vec3(-rg.x, 0.0, -rg.y));
+          normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
+        .replace('#include <opaque_fragment>', `
+          float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          outgoingLight = mix(outgoingLight, uSky * (0.85 + 0.15 * (1.0 - foam)), clamp(fres * 0.7 + 0.08, 0.0, 0.75) * (1.0 - foam));
+          #include <opaque_fragment>`);
     };
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.receiveShadow = true;
   }
-  update(t: number) { this.uniforms.uTime.value = t; }
+  /** shoreline map: 0 = open sea, 1 = waterline. Lets the shader tint shallows and draw surf. */
+  static bakeDepth(n: number) {
+    const data = new Uint8Array(n * n * 4);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = -WORLD_HALF + ((i + 0.5) / n) * WORLD_HALF * 2, z = -WORLD_HALF + ((j + 0.5) / n) * WORLD_HALF * 2;
+      const h = heightAt(x, z);
+      const s = clamp((h + 16) / 16, 0, 1);
+      const k = (j * n + i) * 4;
+      data[k] = Math.round(s * 255); data[k + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  update(t: number, rain = 0, sky?: THREE.Color) {
+    this.uniforms.uTime.value = t;
+    this.uniforms.uRain.value = rain;
+    if (sky) this.uniforms.uSky.value.copy(sky);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +295,7 @@ export class Environment {
     scene.add(this.sun, this.sun.target, this.hemi);
     scene.fog = new THREE.Fog(0x9fd0ee, 700, 1900);
   }
-  update(dt: number, focus: THREE.Vector3) {
+  update(dt: number, focus: THREE.Vector3, rain = 0, flash = 0) {
     if (!this.frozen) this.time = (this.time + dt / this.dayLength) % 1;
     const ang = (this.time - 0.25) * Math.PI * 2; // 0 at dawn, PI/2 at noon
     const elev = Math.sin(ang) + 0.3; // biased so nights are shorter than days
@@ -211,8 +312,15 @@ export class Environment {
     this.hemi.intensity = lerp(0.55, 1.15, day);
     this.hemi.color.set(0xbfe3ff).lerp(new THREE.Color(0x34406e), this.night);
     this.hemi.groundColor.set(0x50603a).lerp(new THREE.Color(0x1a1f30), this.night);
-    this.fogColor.set(0x9fd0ee).lerp(new THREE.Color(0xf2a36b), golden * 0.7).lerp(new THREE.Color(0x0d1430), this.night);
-    (this.scene.fog as THREE.Fog).color.copy(this.fogColor);
+    this.fogColor.set(0x9fd0ee).lerp(new THREE.Color(0xf2a36b), golden * 0.7 * (1 - rain)).lerp(new THREE.Color(0x76848f), rain * 0.75).lerp(new THREE.Color(0x0d1430), this.night);
+    // storm: dimmer sun, flatter light, closer fog; lightning lights everything up for a moment
+    this.sun.intensity *= 1 - rain * 0.6;
+    this.hemi.intensity *= 1 - rain * 0.2;
+    this.hemi.intensity += flash * 2.2;
+    this.fogColor.lerp(new THREE.Color(0xdde6ff), flash * 0.5);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = lerp(700, 420, rain); fog.far = lerp(1900, 1250, rain);
+    fog.color.copy(this.fogColor);
     this.clearColor.copy(this.fogColor);
   }
 }

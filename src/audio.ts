@@ -110,6 +110,25 @@ export class Audio {
   alarm() { for (let i = 0; i < 4; i++) { this.tone(0.14, 0.4, 'sawtooth', 520, 780, i * 0.8); this.tone(0.14, 0.38, 'sawtooth', 780, 520, i * 0.8 + 0.4); } }
   radioClick() { this.burst(0.12, 0.08, 'highpass', 2500); this.burst(0.05, 0.25, 'bandpass', 1800, 1200, 3, 0.05); }
   firework(vol = 1) { this.burst(0.3 * vol, 0.6, 'lowpass', 3000, 300); this.tone(0.1 * vol, 0.3, 'sine', 90, 40); for (let i = 0; i < 5; i++) this.burst(0.06 * vol, 0.06, 'highpass', 5000, undefined, 1, 0.2 + Math.random() * 0.5); }
+  thunder(delay = 1, power = 1) {
+    this.burst(0.5 * power, 3.2, 'lowpass', 420, 60, 0.9, delay);
+    this.burst(0.25 * power, 1.4, 'lowpass', 1600, 200, 0.7, delay + 0.05);
+    this.tone(0.25 * power, 2.5, 'sine', 55, 32, delay);
+  }
+  private rainGain?: GainNode;
+  setRain(level: number) {
+    if (!this.ctx) return;
+    if (!this.rainGain) {
+      if (level <= 0) return;
+      const ctx = this.ctx, src = this.noiseSrc();
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.sfxBus); src.start();
+      this.rainGain = g;
+    }
+    this.rainGain.gain.setTargetAtTime(0.16 * level, this.t, 0.3);
+  }
   whoosh(vol = 1) { this.burst(0.2 * vol, 1.2, 'bandpass', 300, 1400, 1.5); }
 
   startRotor() {

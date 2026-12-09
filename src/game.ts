@@ -5,6 +5,7 @@ import { HUD } from './hud';
 import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
+import { Weather } from './weather';
 import { Player, padPos } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty } from './sim';
@@ -48,6 +49,7 @@ export class Game {
   camera: THREE.PerspectiveCamera;
   env: Environment;
   water: Water;
+  weather: Weather;
   particles: Particles;
   projRenderer: ProjectileRenderer;
   audio = new Audio();
@@ -108,7 +110,14 @@ export class Game {
     if (mobile) this.env.sun.shadow.mapSize.set(1024, 1024);
     this.input.onGamepadChange = (on) => { if (this.state === 'playing') this.comms.ticker(on ? 'Gamepad connected: left stick flies, right stick aims' : 'Gamepad disconnected', 'info'); };
     this.scene.add(buildTerrain());
-    this.water = new Water();
+    this.water = new Water(mobile ? 160 : 240);
+    this.weather = new Weather(this.scene, mobile ? 1200 : 2600);
+    this.weather.onChange = (on, heavy) => {
+      if (this.state !== 'playing') return;
+      if (on) { this.comms.ticker(heavy ? 'Storm warning — heavy squall over the Reach' : 'Rain moving in over the bay', 'alert'); this.comms.say('control', heavy ? 'Kestrel, a storm is rolling over the Reach. Their gunners will have a hard time seeing you.' : 'Kestrel, a squall is moving in. Visibility is dropping.', 0, 'wx', 60); }
+      else { this.comms.ticker('Skies clearing over the Reach', 'info'); }
+    };
+    this.weather.onThunder = (delay, power) => this.audio.thunder(delay, power);
     this.water.mesh.layers.set(1);
     this.env.sun.layers.enable(1);
     this.env.hemi.layers.enable(1);
@@ -217,7 +226,7 @@ export class Game {
     const d = dist(from.x, from.z, p.x, p.z);
     const tt = d / speed;
     const lead = (this.radar?.alive ? 0.85 : 0.55) * rand(0.7, 1.15);
-    const spread = (this.radar?.alive ? 6 : 12);
+    const spread = (this.radar?.alive ? 6 : 12) + this.weather.spreadBonus;
     const tx = p.x + p.vx * tt * lead + rand(-spread, spread), tz = p.z + p.vz * tt * lead + rand(-spread, spread);
     const a = angleTo(from.x, from.z, tx, tz);
     this.fire({ kind, team: 'enemy', x: from.x, y, z: from.z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, life: Math.min(2.4, tt * 1.25 + 0.25), dmg, y0: y, y1: ALT, dur: Math.max(0.2, tt) });
@@ -634,9 +643,12 @@ export class Game {
     const dt = rawDt * this.timeScale;
     if (this.state === 'playing' || this.state === 'victory' || this.state === 'defeat') this.time += this.state === 'playing' ? dt : 0;
 
-    this.env.update(dt, this.camTarget);
+    this.weather.update(dt, this.clock, this.camTarget, this.env.night, this.state === 'playing');
+    if ((this.state === 'menu' || this.state === 'intro' || this.state === 'victory') && this.weather.rain > 0) this.weather.clear();
+    this.env.update(dt, this.camTarget, this.weather.rain, this.weather.flash);
     setNightLevel(this.env.night);
-    this.water.update(this.clock);
+    this.audio.setRain(this.weather.rain);
+    this.water.update(this.clock, this.weather.rain, this.env.clearColor);
 
     // entities
     const live = this.state !== 'menu';

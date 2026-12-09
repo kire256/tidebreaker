@@ -130,6 +130,16 @@
   "text": "This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight."
  },
  {
+  "id": "e5ad860c",
+  "speaker": "control",
+  "text": "Kestrel, a storm is rolling over the Reach. Their gunners will have a hard time seeing you."
+ },
+ {
+  "id": "9a9316f7",
+  "speaker": "control",
+  "text": "Kestrel, a squall is moving in. Visibility is dropping."
+ },
+ {
   "id": "4ece8f48",
   "speaker": "control",
   "text": "Outstanding, Kestrel. One foundry left. Finish it."
