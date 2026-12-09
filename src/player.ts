@@ -69,20 +69,25 @@ export class Player {
     let thrust = 0, turn = 0, wantFire = false, wantBomb = false;
     if (inp && this.state !== 'auto') {
       wantFire = inp.fire; wantBomb = inp.bomb;
-      if (g.settings.controls === 'classic') {
+      const classic = g.settings.controls === 'classic' && !inp.stickMode;
+      if (classic) {
         thrust = clamp(inp.thrust, -1, 1); turn = clamp(inp.turn, -1, 1);
         this.heading += turn * 2.7 * dt;
         const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
         const acc = thrust > 0 ? 120 : 90;
         this.vx += fx * thrust * acc * dt; this.vz += fz * thrust * acc * dt;
       } else {
-        const mx = clamp(inp.moveX, -1, 1), mz = clamp(inp.moveZ, -1, 1);
+        // direct / dual-stick: left stick moves, right stick (when held) sets facing
+        const [mx, mz] = g.screenToWorld(clamp(inp.moveX, -1, 1), clamp(inp.moveZ, -1, 1));
         const m = Math.hypot(mx, mz);
+        const aim = inp.aim;
+        const before = this.heading;
+        if (aim) {
+          const [ax, az] = g.screenToWorld(aim[0], aim[1]);
+          this.heading = turnToward(this.heading, Math.atan2(ax, az), dt * 7);
+        } else if (m > 0.1) this.heading = turnToward(this.heading, Math.atan2(mx, mz), dt * 4.5);
+        turn = clamp(wrapAngle(this.heading - before) / (dt * 4.5), -1, 1);
         if (m > 0.1) {
-          const target = Math.atan2(mx, mz);
-          const before = this.heading;
-          this.heading = turnToward(this.heading, target, dt * 4.5);
-          turn = clamp(wrapAngle(this.heading - before) / (dt * 4.5), -1, 1);
           this.vx += (mx / m) * Math.min(1, m) * 120 * dt;
           this.vz += (mz / m) * Math.min(1, m) * 120 * dt;
           thrust = Math.min(1, m);
@@ -114,7 +119,7 @@ export class Player {
     }
     if (this.state === 'landed') {
       this.vx = this.vz = 0;
-      if (inp && g.state === 'playing' && (Math.abs(thrust) > 0.2 || (g.settings.controls === 'direct' && Math.hypot(inp.moveX, inp.moveZ) > 0.2))) {
+      if (inp && g.state === 'playing' && (Math.abs(thrust) > 0.2 || ((g.settings.controls === 'direct' || inp.stickMode) && Math.hypot(inp.moveX, inp.moveZ) > 0.2))) {
         this.state = 'flying';
         g.audio.whoosh(0.6);
       }

@@ -35,11 +35,26 @@ game.onMenu = () => { syncMenu(); menu.classList.add('show'); };
 // warm up speech voices list
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
+// gamepad: A or Start launches from the menu and restarts from the debrief
+setInterval(() => {
+  const inp = game.input;
+  if (menu.classList.contains('show') && inp.gamepadActive) {
+    let pads: (Gamepad | null)[] = [];
+    try { pads = Array.from(navigator.getGamepads()); } catch { /* blocked */ }
+    const p = pads.find((x) => x);
+    if (p && (p.buttons[0]?.pressed || p.buttons[9]?.pressed)) $('btn-start').click();
+  }
+}, 120);
+
 let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  try { game.update(dt); } catch (err) { console.error(err); }
+  try {
+    if (document.getElementById('debrief')!.classList.contains('show') && game.input.hit('GamepadA', 'GamepadStart')) game.backToMenu();
+    else if (game.state === 'paused' && game.input.hit('GamepadA')) game.togglePause();
+    game.update(dt);
+  } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

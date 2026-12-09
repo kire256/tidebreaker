@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Tidebreaker — Raid on the Cinder Reach</title>
   <meta name="claude:search" content="A 3D helicopter raid game playable in the browser. Fly a gunship off an aircraft carrier over a low-poly island archipelago, bomb enemy foundries, sink supply convoys and stop a dreadnought before it reaches your carrier. Arcade shoot-em-up with a living island economy, synthesized music and radio voice-overs." />
   <link rel="icon" href="data:," />
@@ -33,6 +35,11 @@
   <div id="bigmsg"></div>
   <div id="subtitle"></div>
   <div id="ticker"><div id="ticker-label">REACH WIRE</div><div id="ticker-window"><div id="ticker-strip"></div></div></div>
+  <div id="touch">
+    <div id="t-hint-l">MOVE</div><div id="t-hint-r">AIM + FIRE</div>
+    <div id="t-bomb">BOMB</div>
+    <div id="t-pause">II</div>
+  </div>
   <div id="bars"><div class="top"></div><div class="bottom"></div></div>
   <div id="skip-hint">Press SPACE to skip briefing</div>
 
@@ -45,7 +52,7 @@
         <label>Difficulty
           <select id="opt-diff"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="ace">Ace</option></select>
         </label>
-        <label>Controls
+        <label class="ctrl-opt">Controls
           <select id="opt-ctrl"><option value="classic">Classic (rotate + thrust)</option><option value="direct">Direct (move where you point)</option></select>
         </label>
         <label>Voice-overs <input type="checkbox" id="opt-voice" /></label>
@@ -53,9 +60,11 @@
       </div>
       <button id="btn-start">LAUNCH</button>
       <div class="howto">
-        <div><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift</div>
-        <div><b>Land</b> slow down over the Meridian's deck to rearm and repair · <b>Camera</b> C · <b>Zoom</b> mouse wheel · <b>Pause</b> P/Esc · <b>Mute</b> M · gamepad supported</div>
-        <div class="tip">Factories only fall to bombs. Sinking convoys and bombing the drydock slows the Leviathan. The airbase and radar are optional targets that make the bay safer.</div>
+        <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb. Landscape works best.</div>
+        <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B, X, LB or LT bomb · Start pause</div>
+        <div class="kb-only"><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift</div>
+        <div class="kb-only"><b>Land</b> slow down over the Meridian's deck to rearm and repair · <b>Camera</b> C · <b>Zoom</b> mouse wheel · <b>Pause</b> P/Esc · <b>Mute</b> M · gamepad supported</div>
+        <div class="tip">Land by slowing down over the Meridian's deck to rearm and repair. Factories only fall to bombs. Sinking convoys and bombing the drydock slows the Leviathan. The airbase and radar are optional targets that make the bay safer.</div>
       </div>
       <div class="best" id="best"></div>
     </div>

@@ -1,42 +1,150 @@
+// Keyboard, gamepad (dual stick) and touch (two virtual sticks) input.
+
+interface Stick { id: number; ox: number; oy: number; x: number; y: number }
+
+const STICK_R = 62;
+
 export class Input {
   keys = new Set<string>();
   pressed = new Set<string>();
-  gpFire = false; gpBomb = false; gpX = 0; gpY = 0;
-  private gpPrev: boolean[] = [];
+  // gamepad state
+  gpFire = false; gpX = 0; gpY = 0; gpAx = 0; gpAy = 0;
+  gamepadActive = false;
+  private gpPrev: Record<number, boolean> = {};
+  // touch state
+  touchActive = false;
+  private moveStick: Stick | null = null;
+  private aimStick: Stick | null = null;
+  /** time since the last stick (gamepad or touch) movement; used to pick the dual-stick flight model */
+  private stickIdle = 999;
+  onGamepadChange: ((connected: boolean) => void) | null = null;
+  releaseTouch: () => void = () => {};
+
   constructor() {
     window.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
+      this.stickIdle = 999;
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => { this.keys.clear(); this.releaseTouch(); });
+    window.addEventListener('gamepadconnected', () => this.onGamepadChange?.(true));
+    window.addEventListener('gamepaddisconnected', () => this.onGamepadChange?.(false));
+    this.setupTouch();
   }
+
+  // ---- touch -----------------------------------------------------------------
+  private setupTouch() {
+    const layer = document.getElementById('touch');
+    if (!layer) return;
+    const bomb = document.getElementById('t-bomb')!;
+    const pause = document.getElementById('t-pause')!;
+    const mk = (cls: string) => {
+      const base = document.createElement('div'); base.className = `t-stick ${cls}`;
+      const knob = document.createElement('div'); knob.className = 't-knob';
+      base.appendChild(knob); layer.appendChild(base);
+      return { base, knob };
+    };
+    const left = mk('left'), right = mk('right');
+    const show = (s: Stick | null, el: { base: HTMLElement; knob: HTMLElement }) => {
+      if (!s) { el.base.classList.remove('on'); return; }
+      el.base.classList.add('on');
+      el.base.style.transform = `translate(${s.ox - STICK_R}px, ${s.oy - STICK_R}px)`;
+      const dx = s.x - s.ox, dy = s.y - s.oy, l = Math.hypot(dx, dy), k = l > STICK_R ? STICK_R / l : 1;
+      el.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    };
+    const markTouch = () => {
+      if (!this.touchActive) { this.touchActive = true; document.body.classList.add('touch'); }
+    };
+    window.addEventListener('touchstart', () => { markTouch(); this.pressed.add('Tap'); }, { passive: true });
+    layer.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      markTouch();
+      this.pressed.add('Tap');
+      for (const t of Array.from(e.changedTouches)) {
+        const target = t.target as HTMLElement;
+        if (bomb.contains(target)) { this.pressed.add('KeyB'); bomb.classList.add('down'); continue; }
+        if (pause.contains(target)) { this.pressed.add('KeyP'); continue; }
+        const s: Stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: t.clientX, y: t.clientY };
+        if (t.clientX < window.innerWidth / 2) { if (!this.moveStick) { this.moveStick = s; show(s, left); } }
+        else if (!this.aimStick) { this.aimStick = s; show(s, right); }
+      }
+      this.stickIdle = 0;
+    }, { passive: false });
+    layer.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of Array.from(e.changedTouches)) {
+        if (this.moveStick && this.moveStick.id === t.identifier) { this.moveStick.x = t.clientX; this.moveStick.y = t.clientY; show(this.moveStick, left); }
+        if (this.aimStick && this.aimStick.id === t.identifier) { this.aimStick.x = t.clientX; this.aimStick.y = t.clientY; show(this.aimStick, right); }
+      }
+      this.stickIdle = 0;
+    }, { passive: false });
+    const end = (e: TouchEvent) => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (this.moveStick?.id === t.identifier) { this.moveStick = null; show(null, left); }
+        if (this.aimStick?.id === t.identifier) { this.aimStick = null; show(null, right); }
+        if (bomb.contains(t.target as HTMLElement)) bomb.classList.remove('down');
+      }
+    };
+    layer.addEventListener('touchend', end);
+    layer.addEventListener('touchcancel', end);
+    this.releaseTouch = () => { this.moveStick = null; this.aimStick = null; show(null, left); show(null, right); bomb.classList.remove('down'); };
+  }
+  private stickVec(s: Stick | null): [number, number] {
+    if (!s) return [0, 0];
+    const dx = (s.x - s.ox) / STICK_R, dy = (s.y - s.oy) / STICK_R, l = Math.hypot(dx, dy);
+    if (l < 0.15) return [0, 0];
+    return l > 1 ? [dx / l, dy / l] : [dx, dy];
+  }
+
+  // ---- gamepad ---------------------------------------------------------------
   pollGamepad() {
     let pads: (Gamepad | null)[] = [];
-    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch { pads = []; }
-    const p = pads && Array.from(pads).find((x) => x);
-    if (!p) { this.gpX = this.gpY = 0; this.gpFire = this.gpBomb = false; return; }
-    const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
-    this.gpX = dz(p.axes[0] ?? 0) || (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0);
-    this.gpY = dz(p.axes[1] ?? 0) || (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0);
-    this.gpFire = !!(p.buttons[0]?.pressed || p.buttons[7]?.pressed);
-    const map: [number, string][] = [[1, 'KeyB'], [2, 'KeyB'], [6, 'KeyB'], [9, 'KeyP'], [3, 'KeyC']];
-    map.forEach(([b, code], i) => {
+    try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { pads = []; }
+    const p = pads.find((x) => x);
+    if (!p) { this.gpX = this.gpY = this.gpAx = this.gpAy = 0; this.gpFire = false; this.gamepadActive = false; return; }
+    const dz = (x: number, y: number): [number, number] => (Math.hypot(x, y) < 0.2 ? [0, 0] : [x, y]);
+    const [lx, ly] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0);
+    const [rx, ry] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
+    const dpx = (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0);
+    const dpy = (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0);
+    this.gpX = lx || dpx; this.gpY = ly || dpy;
+    this.gpAx = rx; this.gpAy = ry;
+    if (this.gpX || this.gpY || this.gpAx || this.gpAy) { this.stickIdle = 0; this.gamepadActive = true; }
+    // A / RT / RB fire; B, X, LT, LB bomb; Start pause; Y camera
+    this.gpFire = !!(p.buttons[0]?.pressed || p.buttons[7]?.pressed || p.buttons[5]?.pressed);
+    const edges: [number, string[]][] = [[1, ['KeyB']], [2, ['KeyB']], [6, ['KeyB']], [4, ['KeyB']], [9, ['KeyP', 'GamepadStart']], [3, ['KeyC']], [0, ['GamepadA']]];
+    for (const [b, codes] of edges) {
       const now = !!p.buttons[b]?.pressed;
-      if (now && !this.gpPrev[i]) this.pressed.add(code);
-      this.gpPrev[i] = now;
-    });
+      if (now && !this.gpPrev[b]) { for (const c of codes) this.pressed.add(c); this.gamepadActive = true; this.stickIdle = 0; }
+      this.gpPrev[b] = now;
+    }
   }
+
+  tick(dt: number) { this.stickIdle += dt; }
   down(...codes: string[]) { return codes.some((c) => this.keys.has(c)); }
   hit(...codes: string[]) { return codes.some((c) => this.pressed.has(c)); }
   endFrame() { this.pressed.clear(); }
 
-  get turn() { return (this.down('ArrowLeft', 'KeyA') ? 1 : 0) - (this.down('ArrowRight', 'KeyD') ? 1 : 0) - this.gpX; }
-  get thrust() { return (this.down('ArrowUp', 'KeyW') ? 1 : 0) - (this.down('ArrowDown', 'KeyS') ? 1 : 0) - this.gpY; }
-  /** screen-relative move vector for "direct" control mode (x right, z down) */
-  get moveX() { return (this.down('ArrowRight', 'KeyD') ? 1 : 0) - (this.down('ArrowLeft', 'KeyA') ? 1 : 0) + this.gpX; }
-  get moveZ() { return (this.down('ArrowDown', 'KeyS') ? 1 : 0) - (this.down('ArrowUp', 'KeyW') ? 1 : 0) + this.gpY; }
-  get fire() { return this.down('Space', 'KeyJ', 'ControlLeft') || this.gpFire; }
+  /** true while a stick (gamepad or touch) is flying the gunship: dual-stick flight model */
+  get stickMode() { return this.stickIdle < 2 || !!this.moveStick || !!this.aimStick; }
+
+  // keyboard (classic): rotate + thrust
+  get turn() { return (this.down('ArrowLeft', 'KeyA') ? 1 : 0) - (this.down('ArrowRight', 'KeyD') ? 1 : 0); }
+  get thrust() { return (this.down('ArrowUp', 'KeyW') ? 1 : 0) - (this.down('ArrowDown', 'KeyS') ? 1 : 0); }
+  /** screen-relative move vector (x right, y down) from keys, the left gamepad stick and the left touch stick */
+  get moveX() { return (this.down('ArrowRight', 'KeyD') ? 1 : 0) - (this.down('ArrowLeft', 'KeyA') ? 1 : 0) + this.gpX + this.stickVec(this.moveStick)[0]; }
+  get moveZ() { return (this.down('ArrowDown', 'KeyS') ? 1 : 0) - (this.down('ArrowUp', 'KeyW') ? 1 : 0) + this.gpY + this.stickVec(this.moveStick)[1]; }
+  /** screen-relative aim vector from the right touch stick or the right gamepad stick (null when released) */
+  get aim(): [number, number] | null {
+    const [tx, ty] = this.stickVec(this.aimStick);
+    if (tx || ty) return [tx, ty];
+    if (Math.hypot(this.gpAx, this.gpAy) > 0.35) return [this.gpAx, this.gpAy];
+    return null;
+  }
+  /** touch: holding the right stick fires automatically */
+  get touchAiming() { const [x, y] = this.stickVec(this.aimStick); return x !== 0 || y !== 0; }
+  get fire() { return this.down('Space', 'KeyJ', 'ControlLeft') || this.gpFire || this.touchAiming; }
   get bomb() { return this.hit('KeyB', 'KeyK', 'ShiftLeft', 'ShiftRight', 'KeyX'); }
 }

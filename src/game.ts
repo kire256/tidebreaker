@@ -88,7 +88,8 @@ export class Game {
   constructor(container: HTMLElement) {
     this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    const mobile = window.matchMedia?.('(pointer: coarse)').matches;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -104,6 +105,8 @@ export class Game {
     window.addEventListener('wheel', (e) => { this.zoom = clamp(this.zoom + Math.sign(e.deltaY) * 0.08, 0.6, 1.6); }, { passive: true });
 
     this.env = new Environment(this.scene);
+    if (mobile) this.env.sun.shadow.mapSize.set(1024, 1024);
+    this.input.onGamepadChange = (on) => { if (this.state === 'playing') this.comms.ticker(on ? 'Gamepad connected: left stick flies, right stick aims' : 'Gamepad disconnected', 'info'); };
     this.scene.add(buildTerrain());
     this.water = new Water();
     this.water.mesh.layers.set(1);
@@ -429,6 +432,15 @@ export class Game {
     this.comms.ticker(`Kestrel down — ${this.lives} gunship${this.lives > 1 ? 's' : ''} remaining`, 'alert');
   }
 
+  /** screen-relative stick vector (x right, y down) to a world x/z direction for the current camera */
+  screenToWorld(sx: number, sy: number): [number, number] {
+    let fx = this.camTarget.x - this.camPos.x, fz = this.camTarget.z - this.camPos.z;
+    const l = Math.hypot(fx, fz);
+    if (l < 1e-3) { fx = 0; fz = -1; } else { fx /= l; fz /= l; }
+    // screen right = (-fz, fx), screen down = -forward
+    return [-fz * sx - fx * sy, fx * sx - fz * sy];
+  }
+
   vol(x: number, z: number) { return distVol(dist(this.camTarget.x, this.camTarget.z, x, z), 1000); }
   shake(n: number) { this.shakeAmt = Math.min(2.5, this.shakeAmt + n); }
 
@@ -568,6 +580,8 @@ export class Game {
   update(rawDt: number) {
     const inp = this.input;
     inp.pollGamepad();
+    inp.tick(rawDt);
+    document.body.classList.toggle('playing', this.state === 'playing');
     this.clock += rawDt;
     if (inp.hit('KeyM')) this.audio.setMuted(!this.audio.muted);
     if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused')) this.togglePause();
@@ -694,7 +708,8 @@ export class Game {
         this.camPos.lerp(want, 1 - Math.exp(-dt * 3));
         this.camTarget.set(p.x + fx * 70, 0, p.z + fz * 70);
       } else {
-        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom, this.camTarget.z + 140 * this.zoom);
+        const portrait = this.camera.aspect < 1 ? 1.45 : 1;
+        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom * portrait, this.camTarget.z + 140 * this.zoom * portrait);
         this.camPos.lerp(want, 1 - Math.exp(-dt * 6));
       }
     }
@@ -730,7 +745,7 @@ export class Game {
     const c = this.cine!;
     const shotLen = 8.5;
     const idx = Math.floor(c.t / shotLen);
-    if (this.input.hit('Space', 'Enter', 'Escape') || idx >= this.introShots.length) { this.startPlaying(); return; }
+    if (this.input.hit('Space', 'Enter', 'Escape', 'Tap', 'GamepadA', 'GamepadStart') || idx >= this.introShots.length) { this.startPlaying(); return; }
     const shot = this.introShots[idx];
     if (idx !== c.phase) {
       c.phase = idx;
