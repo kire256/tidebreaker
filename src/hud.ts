@@ -57,6 +57,7 @@ export class HUD {
   hurt() { this.hurtT = 0.35; }
   missileWarning() { this.missileT = 1.5; this.g.audio.warn(); }
   flashCarrier() { this.carrierFlashT = 0.5; }
+  flashTurbo() { $('turbo-bar').classList.remove('flash'); void ($('turbo-bar') as HTMLElement).offsetWidth; $('turbo-bar').classList.add('flash'); }
   flashFlares() { $('flares').classList.remove('flash'); void ($('flares') as HTMLElement).offsetWidth; $('flares').classList.add('flash'); }
   flashBombs() { $('bombs').classList.remove('flash'); void ($('bombs') as HTMLElement).offsetWidth; $('bombs').classList.add('flash'); }
 
@@ -78,6 +79,12 @@ export class HUD {
     hb.style.background = hpFrac > 0.5 ? '#5fe08a' : hpFrac > 0.25 ? '#f2c230' : '#ff4a3a';
     $('bombs').innerHTML = Array.from({ length: p.maxBombs }, (_, i) => `<span class="bomb ${i < p.bombs ? 'on' : ''}"></span>`).join('');
     $('flares').innerHTML = Array.from({ length: p.maxFlares }, (_, i) => `<span class="flare ${i < p.flares ? 'on' : ''}"></span>`).join('');
+    const tc = p.turboCharge;
+    ($('turbo-fill') as HTMLElement).style.width = `${(p.turboT > 0 ? p.turboT / p.TURBO_DUR : tc) * 100}%`;
+    $('turbo-bar').classList.toggle('ready', tc >= 1);
+    $('turbo-bar').classList.toggle('active', p.turboT > 0);
+    const tb = document.getElementById('t-turbo');
+    if (tb) { tb.style.setProperty('--charge', String(p.turboT > 0 ? 1 : tc)); tb.classList.toggle('ready', tc >= 1); }
     $('score').textContent = g.score.toLocaleString();
     // objectives
     $('foundries').innerHTML = g.factories.map((f) => `<span class="fpip ${f.alive ? 'alive' : 'dead'}" title="${f.label}"></span>`).join('');

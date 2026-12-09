@@ -129,6 +129,7 @@ export class Audio {
     }
     this.rainGain.gain.setTargetAtTime(0.16 * level, this.t, 0.3);
   }
+  turbo() { this.burst(0.3, 1.4, 'bandpass', 250, 2200, 1.8); this.tone(0.1, 0.9, 'sawtooth', 110, 330); this.tone(0.06, 0.6, 'square', 220, 660, 0.05); }
   whoosh(vol = 1) { this.burst(0.2 * vol, 1.2, 'bandpass', 300, 1400, 1.5); }
 
   startRotor() {

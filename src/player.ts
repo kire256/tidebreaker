@@ -18,6 +18,8 @@ export class Player {
   hp = 100; maxHp = 100;
   bombs = 9; maxBombs = 9;
   flares = 4; maxFlares = 4; flareCd = 0;
+  /** turbo: seconds of boost left, and cooldown until it can fire again */
+  turboT = 0; turboCd = 0; readonly TURBO_DUR = 2.5; readonly TURBO_CD = 9;
   state: PlayerState = 'landed';
   gunCd = 0; bombCd = 0; side = 1;
   invuln = 0;
@@ -51,6 +53,15 @@ export class Player {
     return h;
   }
 
+  startTurbo() {
+    this.turboT = this.TURBO_DUR;
+    this.turboCd = this.TURBO_DUR + this.TURBO_CD; // counts down through the boost and the recharge
+    this.g.audio.turbo();
+    this.g.shake(0.25);
+  }
+  /** 0..1, 1 = ready */
+  get turboCharge() { return this.turboT > 0 ? 0 : 1 - this.turboCd / this.TURBO_CD; }
+
   respawn() {
     const pad = padPos();
     this.x = pad.x; this.z = pad.y; this.vx = this.vz = 0;
@@ -59,6 +70,7 @@ export class Player {
     this.hp = this.maxHp;
     this.bombs = this.maxBombs;
     this.flares = this.maxFlares;
+    this.turboT = 0; this.turboCd = 0;
     this.state = 'landed';
     this.invuln = 2;
     this.obj.visible = true;
@@ -80,6 +92,9 @@ export class Player {
     let thrust = 0, turn = 0, wantFire = false, wantBomb = false, wantFlare = false;
     if (inp && this.state !== 'auto') {
       wantFire = inp.fire; wantBomb = inp.bomb; wantFlare = inp.flare;
+      if (inp.turbo && this.state === 'flying' && g.state === 'playing') {
+        if (this.turboCd <= 0) this.startTurbo(); else g.hud.flashTurbo();
+      }
       const classic = g.settings.controls === 'classic' && !inp.stickMode;
       if (classic) {
         thrust = clamp(inp.thrust, -1, 1); turn = clamp(inp.turn, -1, 1);
@@ -116,11 +131,27 @@ export class Player {
       if (d < 4 && this.speed < 12) { this.state = 'landing'; }
     }
 
+    // turbo: strong push along the direction of travel (or the nose when hovering), higher speed cap
+    this.turboCd = Math.max(0, this.turboCd - dt);
+    if (this.turboT > 0) {
+      this.turboT -= dt;
+      const sp0 = this.speed;
+      const dx = sp0 > 20 ? this.vx / sp0 : Math.sin(this.heading), dz = sp0 > 20 ? this.vz / sp0 : Math.cos(this.heading);
+      this.vx += dx * 260 * dt; this.vz += dz * 260 * dt;
+      if (Math.random() < dt * 50) {
+        const bx = this.x - Math.sin(this.heading) * 8, bz = this.z - Math.cos(this.heading) * 8;
+        g.particles.trail(bx, this.alt, bz, 0xffd9a0, 2.2);
+        g.particles.flash(bx, this.alt, bz, 2.5, 0xffb060);
+      }
+    }
+    if (this.state !== 'flying') this.turboT = Math.min(this.turboT, 0);
+
     // drag + speed cap
-    const drag = this.state === 'landed' ? 6 : 1.15;
+    const drag = this.state === 'landed' ? 6 : this.turboT > 0 ? 0.4 : 1.15;
     this.vx *= Math.max(0, 1 - drag * dt); this.vz *= Math.max(0, 1 - drag * dt);
-    const sp = this.speed, max = 110;
-    if (sp > max) { this.vx *= max / sp; this.vz *= max / sp; }
+    const sp = this.speed, max = this.turboT > 0 ? 200 : 110;
+    // after a boost, bleed the extra speed off smoothly instead of snapping to the cap
+    if (sp > max) { const f = this.turboT > 0 ? max / sp : Math.max(max / sp, 1 - dt * 2.2); this.vx *= f; this.vz *= f; }
 
     // ride along with the moving carrier while on (or settling onto) the deck
     if (this.state === 'landed' || this.state === 'landing') {

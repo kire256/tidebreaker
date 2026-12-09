@@ -126,6 +126,13 @@ body.touch.playing #touch { display: block; }
 .t-stick.right .t-knob { background: rgba(255,150,80,0.7); }
 #t-bomb { position: absolute; right: 20px; bottom: 90px; width: 82px; height: 82px; border-radius: 50%; background: rgba(240,138,36,0.5); border: 2px solid rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; letter-spacing: 0.08em; color: #fff; text-shadow: 0 1px 3px #000; }
 #t-flare { position: absolute; right: 116px; bottom: 60px; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,214,110,0.42); border: 2px solid rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; letter-spacing: 0.06em; color: #fff; text-shadow: 0 1px 3px #000; }
+#turbo-bar > div { background: #7fd8ff; transition: none; }
+#turbo-bar.ready > div { background: #4af0ff; box-shadow: 0 0 6px #4af0ff; }
+#turbo-bar.active > div { background: #ffd060; }
+#turbo-bar.flash { animation: flashred 0.5s 2; }
+#t-turbo { --charge: 1; position: absolute; right: 116px; bottom: 140px; width: 64px; height: 64px; border-radius: 50%; background: conic-gradient(rgba(74,240,255,0.55) calc(var(--charge) * 360deg), rgba(20,40,60,0.55) 0); border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11px; letter-spacing: 0.05em; color: rgba(255,255,255,0.6); text-shadow: 0 1px 3px #000; }
+#t-turbo.ready { border-color: rgba(255,255,255,0.75); color: #fff; }
+#t-turbo.down { transform: scale(0.92); }
 #t-flare.down { transform: scale(0.92); background: rgba(255,214,110,0.8); }
 #t-bomb.down { transform: scale(0.92); background: rgba(240,138,36,0.85); }
 #t-pause { position: absolute; right: 20px; top: 150px; width: 44px; height: 44px; border-radius: 10px; background: rgba(8,20,32,0.6); border: 1px solid rgba(160,210,240,0.4); color: #cfe6f2; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; }
@@ -167,4 +174,5 @@ body.touch .kb-only { display: none; }
   #hud-top { top: auto; bottom: 30px; transform: translateX(-50%) scale(0.62); transform-origin: bottom center; }
   #t-bomb { bottom: 120px; }
   #t-flare { bottom: 90px; }
+  #t-turbo { bottom: 170px; }
 }

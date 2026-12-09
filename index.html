@@ -19,6 +19,7 @@
       <div class="row"><span class="lbl">HULL</span><div class="bar"><div id="hp-fill"></div></div></div>
       <div class="row"><span class="lbl">BOMBS</span><span id="bombs"></span></div>
       <div class="row"><span class="lbl">FLARES</span><span id="flares"></span></div>
+      <div class="row"><span class="lbl">TURBO</span><div class="bar" id="turbo-bar"><div id="turbo-fill"></div></div></div>
       <div class="row"><span class="lbl">SCORE</span><span id="score">0</span></div>
     </div>
     <div id="hud-top" class="panel">
@@ -40,6 +41,7 @@
     <div id="t-hint-l">MOVE</div><div id="t-hint-r">AIM + FIRE</div>
     <div id="t-bomb">BOMB</div>
     <div id="t-flare">FLARE</div>
+    <div id="t-turbo">TURBO</div>
     <div id="t-pause">II</div>
   </div>
   <div id="bars"><div class="top"></div><div class="bottom"></div></div>
@@ -62,9 +64,9 @@
       </div>
       <button id="btn-start">LAUNCH</button>
       <div class="howto">
-        <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb and FLARE to decoy missiles. Landscape works best.</div>
-        <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B or X bomb · LB or LT flares · Start pause</div>
-        <div class="kb-only"><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift · <b>Flares</b> F or L</div>
+        <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb FLARE to decoy missiles and TURBO for a speed boost. Landscape works best.</div>
+        <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B bomb · LB or LT flares · X or left stick click turbo · Start pause</div>
+        <div class="kb-only"><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift · <b>Flares</b> F or L · <b>Turbo</b> E or Q</div>
         <div class="kb-only"><b>Land</b> slow down over the Meridian's deck to rearm and repair · <b>Camera</b> C · <b>Zoom</b> mouse wheel · <b>Pause</b> P/Esc · <b>Mute</b> M · gamepad supported</div>
         <div class="tip">Land by slowing down over the Meridian's deck to rearm and repair. Factories only fall to bombs. Dodge missiles with flares or shoot them down. Sinking convoys and bombing the drydock slows the Leviathan. The airbase and radar are optional targets that make the bay safer.</div>
       </div>

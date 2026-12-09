@@ -41,6 +41,7 @@ export class Input {
     const bomb = document.getElementById('t-bomb')!;
     const pause = document.getElementById('t-pause')!;
     const flare = document.getElementById('t-flare')!;
+    const turbo = document.getElementById('t-turbo')!;
     const mk = (cls: string) => {
       const base = document.createElement('div'); base.className = `t-stick ${cls}`;
       const knob = document.createElement('div'); knob.className = 't-knob';
@@ -66,6 +67,7 @@ export class Input {
       for (const t of Array.from(e.changedTouches)) {
         const target = t.target as HTMLElement;
         if (bomb.contains(target)) { this.pressed.add('KeyB'); bomb.classList.add('down'); continue; }
+        if (turbo.contains(target)) { this.pressed.add('KeyE'); turbo.classList.add('down'); continue; }
         if (flare.contains(target)) { this.pressed.add('KeyF'); flare.classList.add('down'); continue; }
         if (pause.contains(target)) { this.pressed.add('KeyP'); continue; }
         const s: Stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: t.clientX, y: t.clientY };
@@ -88,11 +90,12 @@ export class Input {
         if (this.aimStick?.id === t.identifier) { this.aimStick = null; show(null, right); }
         if (bomb.contains(t.target as HTMLElement)) bomb.classList.remove('down');
         if (flare.contains(t.target as HTMLElement)) flare.classList.remove('down');
+        if (turbo.contains(t.target as HTMLElement)) turbo.classList.remove('down');
       }
     };
     layer.addEventListener('touchend', end);
     layer.addEventListener('touchcancel', end);
-    this.releaseTouch = () => { this.moveStick = null; this.aimStick = null; show(null, left); show(null, right); bomb.classList.remove('down'); flare.classList.remove('down'); };
+    this.releaseTouch = () => { this.moveStick = null; this.aimStick = null; show(null, left); show(null, right); bomb.classList.remove('down'); flare.classList.remove('down'); turbo.classList.remove('down'); };
   }
   private stickVec(s: Stick | null): [number, number] {
     if (!s) return [0, 0];
@@ -115,9 +118,9 @@ export class Input {
     this.gpX = lx || dpx; this.gpY = ly || dpy;
     this.gpAx = rx; this.gpAy = ry;
     if (this.gpX || this.gpY || this.gpAx || this.gpAy) { this.stickIdle = 0; this.gamepadActive = true; }
-    // A / RT / RB fire; B, X bomb; LB, LT flares; Start pause; Y camera
+    // A / RT / RB fire; B bomb; LB, LT flares; X, L3 turbo; Start pause; Y camera
     this.gpFire = !!(p.buttons[0]?.pressed || p.buttons[7]?.pressed || p.buttons[5]?.pressed);
-    const edges: [number, string[]][] = [[1, ['KeyB']], [2, ['KeyB']], [6, ['KeyF']], [4, ['KeyF']], [9, ['KeyP', 'GamepadStart']], [3, ['KeyC']], [0, ['GamepadA']]];
+    const edges: [number, string[]][] = [[1, ['KeyB']], [2, ['KeyE']], [10, ['KeyE']], [6, ['KeyF']], [4, ['KeyF']], [9, ['KeyP', 'GamepadStart']], [3, ['KeyC']], [0, ['GamepadA']]];
     for (const [b, codes] of edges) {
       const now = !!p.buttons[b]?.pressed;
       if (now && !this.gpPrev[b]) { for (const c of codes) this.pressed.add(c); this.gamepadActive = true; this.stickIdle = 0; }
@@ -149,6 +152,7 @@ export class Input {
   /** touch: holding the right stick fires automatically */
   get touchAiming() { const [x, y] = this.stickVec(this.aimStick); return x !== 0 || y !== 0; }
   get fire() { return this.down('Space', 'KeyJ', 'ControlLeft') || this.gpFire || this.touchAiming; }
+  get turbo() { return this.hit('KeyE', 'KeyQ'); }
   get flare() { return this.hit('KeyF', 'KeyL'); }
   get bomb() { return this.hit('KeyB', 'KeyK', 'ShiftLeft', 'ShiftRight', 'KeyX'); }
 }
