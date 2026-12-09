@@ -287,6 +287,7 @@ export class Game {
           let h = Math.atan2(p.vx, p.vz);
           if (p.decoy && p.decoy.dead) { p.decoy = undefined; p.lost = true; }
           const tgt = p.decoy ?? (pl.targetable && !p.lost ? pl : null);
+          if (tgt === pl) p.y1 = pl.alt;
           if (tgt) {
             const want = wrapAngleTo(p.x, p.z, tgt.x, tgt.z);
             let d = want - h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
@@ -743,15 +744,17 @@ export class Game {
     } else if (this.state === 'playing' || this.state === 'paused') {
       const lead = 0.55;
       const tx = p.x + p.vx * lead, tz = p.z + p.vz * lead;
-      this.camTarget.lerp(new THREE.Vector3(tx, 0, tz), 1 - Math.exp(-dt * 4));
+      // rise with the gunship when it climbs over terrain so it stays centred
+      const lift = p.state === 'flying' || p.state === 'auto' ? Math.max(0, p.alt - ALT) : 0;
+      this.camTarget.lerp(new THREE.Vector3(tx, lift, tz), 1 - Math.exp(-dt * 4));
       if (this.settings.camera === 'chase') {
         const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-        const want = new THREE.Vector3(p.x - fx * 110 * this.zoom, 110 * this.zoom, p.z - fz * 110 * this.zoom);
+        const want = new THREE.Vector3(p.x - fx * 110 * this.zoom, 110 * this.zoom + lift, p.z - fz * 110 * this.zoom);
         this.camPos.lerp(want, 1 - Math.exp(-dt * 3));
-        this.camTarget.set(p.x + fx * 70, 0, p.z + fz * 70);
+        this.camTarget.set(p.x + fx * 70, lift, p.z + fz * 70);
       } else {
         const portrait = this.camera.aspect < 1 ? 1.45 : 1;
-        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom * portrait, this.camTarget.z + 140 * this.zoom * portrait);
+        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom * portrait + this.camTarget.y, this.camTarget.z + 140 * this.zoom * portrait);
         this.camPos.lerp(want, 1 - Math.exp(-dt * 6));
       }
     }

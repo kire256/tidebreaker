@@ -42,6 +42,15 @@ export class Player {
   get targetable() { return (this.state === 'flying' || this.state === 'auto') && this.invuln <= 0 && this.g.state === 'playing'; }
   get onDeck() { return Math.abs(wrapDelta(CARRIER_POS.x, this.x)) < 28 && Math.abs(wrapDelta(CARRIER_POS.z, this.z)) < 98; }
 
+  /** highest ground under and just ahead of the gunship */
+  terrainClearance() {
+    let h = heightAt(this.x, this.z);
+    const look = [0.25, 0.5, 0.8];
+    for (const t of look) h = Math.max(h, heightAt(wrapCoord(this.x + this.vx * t), wrapCoord(this.z + this.vz * t)));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; h = Math.max(h, heightAt(wrapCoord(this.x + Math.sin(a) * 7), wrapCoord(this.z + Math.cos(a) * 7))); }
+    return h;
+  }
+
   respawn() {
     const pad = padPos();
     this.x = pad.x; this.z = pad.y; this.vx = this.vz = 0;
@@ -163,7 +172,9 @@ export class Player {
         g.onLanded();
       }
     } else if (this.state === 'flying' || this.state === 'auto') {
-      this.alt = lerp(this.alt, ALT, dt * 2);
+      // terrain following: climb over peaks automatically (the player never manages height)
+      const want = Math.max(ALT, this.terrainClearance() + 14);
+      this.alt = lerp(this.alt, want, dt * (want > this.alt ? 5 : 1.6));
     }
 
     // weapons
