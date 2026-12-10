@@ -192,11 +192,21 @@ export class Player {
     }
     if (this.state === 'landing') {
       if (!this.onDeck) this.state = 'flying';
-      this.vx *= 1 - dt * 3; this.vz *= 1 - dt * 3;
-      this.alt = Math.max(DECK_Y + 3, this.alt - dt * 18);
+      // glide onto the marked pad on the deck centreline, turning to face the bow, then settle
+      const pad = padPos();
+      const dx = wrapDelta(this.x, pad.x), dz = wrapDelta(this.z, pad.y), d = Math.hypot(dx, dz);
+      const k = Math.min(1, dt * 4), want = Math.min(55, d * 2.6);
+      this.vx = lerp(this.vx, d > 0.01 ? (dx / d) * want : 0, k);
+      this.vz = lerp(this.vz, d > 0.01 ? (dz / d) * want : 0, k);
+      this.heading = turnToward(this.heading, Math.PI, dt * 2.2);
+      if (d < 3) { this.x += dx * Math.min(1, dt * 6); this.z += dz * Math.min(1, dt * 6); }
+      // hold height until over the pad so the rotor never cuts through deck gear
+      const over = clamp(1 - (d - 4) / 20, 0, 1);
+      this.alt = Math.max(DECK_Y + 3, this.alt - dt * 18 * over);
       if (inp && Math.abs(thrust) > 0.2) this.state = 'flying';
       if (this.alt <= DECK_Y + 3.01) {
         this.state = 'landed';
+        const pd = padPos(); this.x = pd.x; this.z = pd.y; this.vx = this.vz = 0;
         if (g.state === 'playing') {
           g.comms.ticker('Kestrel on deck — rearming', 'good');
           if (this.bombs < this.maxBombs) g.comms.say('control', ['Welcome back, Kestrel. Rearming now.', 'Good to see you, Kestrel. Deck crew is loading bombs.'], 0, 'land', 30);
