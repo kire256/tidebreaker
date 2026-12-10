@@ -1,0 +1,61 @@
+name: Android build
+
+# Builds a debug APK (install it on a phone to test) on every push to main,
+# and a signed release bundle (.aab) for the Play Store when the signing secrets are set.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.TIDEBREAKER_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install and build the game
+        run: |
+          npm ci
+          npm run typecheck
+          npm run android:sync
+
+      - name: Debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug -PversionCode=${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tidebreaker-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+      - name: Release bundle (signed)
+        if: ${{ env.HAS_KEY == 'true' }}
+        env:
+          TIDEBREAKER_KEYSTORE_PASSWORD: ${{ secrets.TIDEBREAKER_KEYSTORE_PASSWORD }}
+          TIDEBREAKER_KEY_ALIAS: ${{ secrets.TIDEBREAKER_KEY_ALIAS }}
+          TIDEBREAKER_KEY_PASSWORD: ${{ secrets.TIDEBREAKER_KEY_PASSWORD }}
+        working-directory: android
+        run: |
+          echo "${{ secrets.TIDEBREAKER_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export TIDEBREAKER_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          ./gradlew --no-daemon bundleRelease -PversionCode=${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('android/app/build/outputs/bundle/release/*.aab') != '' }}
+        with:
+          name: tidebreaker-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab

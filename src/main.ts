@@ -1,5 +1,7 @@
 import { Game } from './game';
 import { store } from './util';
+import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
 
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
@@ -145,3 +147,16 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---- Android app shell (Capacitor): hardware back button and app lifecycle -------
+if (Capacitor.isNativePlatform()) {
+  App.addListener('backButton', () => {
+    if (options.classList.contains('show')) closeOptions();
+    else if (game.state === 'playing') game.togglePause();
+    else if (game.state === 'paused') game.togglePause();
+    else if (game.state === 'intro') game.startPlaying();
+    else if (document.getElementById('debrief')!.classList.contains('show')) game.backToMenu();
+    else if (menu.classList.contains('show')) App.minimizeApp();
+  });
+  App.addListener('pause', () => { if (game.state === 'playing') game.togglePause(); });
+}

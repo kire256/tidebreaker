@@ -6,3 +6,5 @@ voice/clips/
 .env.*
 *.local
 .DS_Store
+*.jks
+*.keystore
