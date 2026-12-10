@@ -301,7 +301,7 @@ export class Player {
     this.g.shake(0.4);
     this.g.rumble(0.35 + amount / 40, 120);
     this.g.particles.sparks(this.x, this.alt, this.z, 4);
-    if (this.hp < 35) this.g.comms.say('pilot', ['I am hit bad, need to get back to the boat!', 'Taking heavy damage!', 'Hull breach, losing hydraulics!'], 1, 'lowhp', 20);
+    if (this.hp < 35) this.g.comms.say('pilot', ["I'm hit bad, need to get back to the boat!", 'Taking heavy damage!', 'Hull breach, losing hydraulics!'], 1, 'lowhp', 20);
     if (this.hp <= 0) this.crash();
   }
 
@@ -310,7 +310,7 @@ export class Player {
     this.g.rumble(1, 450);
     this.state = 'crashing';
     this.crashT = 0;
-    this.g.comms.say('pilot', ['Mayday, mayday! Kestrel is going down!', 'I am going in! Mayday!'], 2);
+    this.g.comms.say('pilot', ['Mayday, mayday! Kestrel is going down!', "I'm going in! Mayday!"], 2);
     this.g.particles.explosion(this.x, this.alt, this.z, 0.8);
     this.g.audio.explosion(1, 1);
   }

@@ -17,7 +17,8 @@ fs.mkdirSync(clipsDir, { recursive: true });
 // character casting: preferred voice names in order (ElevenLabs default library voices)
 const CAST = {
   control: { names: ['Sarah', 'Alice', 'Matilda', 'Rachel', 'Charlotte'], settings: { stability: 0.55, similarity_boost: 0.75, style: 0.25 } },
-  pilot: { names: ['Liam', 'Will', 'Chris', 'Josh', 'Charlie', 'Eric'], settings: { stability: 0.4, similarity_boost: 0.75, style: 0.45 } },
+  // pilot: eleven_v3 with delivery tags (the tags steer the performance and are not spoken)
+  pilot: { names: ['Chris', 'Will', 'Eric', 'Liam'], model: 'eleven_v3', settings: { stability: 0.5, similarity_boost: 0.75, style: 0.5 } },
   enemy: { names: ['Callum', 'Clyde', 'Arnold', 'Harry', 'River'], settings: { stability: 0.5, similarity_boost: 0.8, style: 0.6 } },
   narrator: { names: ['Brian', 'Daniel', 'George', 'Adam'], settings: { stability: 0.6, similarity_boost: 0.75, style: 0.2 } },
   admiral: { names: ['Bill', 'George', 'Daniel', 'Brian'], settings: { stability: 0.65, similarity_boost: 0.75, style: 0.3 } },
@@ -36,6 +37,20 @@ const pickVoice = (sp) => {
   used.add(v.voice_id);
   return v;
 };
+// per-line delivery for eleven_v3 voices, matched on the start of the line
+const TAGS = [
+  ['Foundry is down', '[excited]'], ['Direct hit', '[excited]'], ['Target destroyed', '[satisfied]'],
+  ['Freighter going down', '[satisfied]'], ['Convoy ship sunk', '[casually]'], ['That cargo', '[chuckles]'],
+  ['Copy, Meridian', '[calm]'], ['Copy that, Meridian', '[relieved]'], ['Winchester', '[casually]'], ['Out of bombs', '[casually]'],
+  ['Flares, flares', '[shouting]'], ['Countermeasures', '[shouting]'], ['Last flares', '[worried]'],
+  ["I'm hit bad", '[strained]'], ['Taking heavy damage', '[urgent]'], ['Hull breach', '[panicked]'],
+  ['Mayday', '[panicked] [shouting]'], ["I'm going in", '[desperate] [shouting]'],
+];
+const performed = (sp, text) => {
+  if (CAST[sp].model !== 'eleven_v3') return text;
+  const t = TAGS.find(([p]) => text.startsWith(p));
+  return t ? `${t[1]} ${text}` : text;
+};
 const cast = {};
 for (const sp of Object.keys(CAST)) { cast[sp] = pickVoice(sp); console.log(sp, '->', cast[sp].name); }
 
@@ -46,7 +61,7 @@ for (const l of lines) {
   if (fs.existsSync(file)) continue;
   const v = cast[l.speaker];
   // curl goes through the environment's proxy, which injects the stored ElevenLabs credential
-  const body = JSON.stringify({ text: l.text, model_id: MODEL, voice_settings: CAST[l.speaker].settings });
+  const body = JSON.stringify({ text: performed(l.speaker, l.text), model_id: CAST[l.speaker].model ?? MODEL, voice_settings: CAST[l.speaker].settings });
   const args = ['-sS', '-o', file, '-w', '%{http_code}', '-X', 'POST', `${API}/text-to-speech/${v.voice_id}?output_format=mp3_22050_32`, '-H', 'Content-Type: application/json', '--data-binary', '@-'];
   if (KEY) args.push('-H', `xi-api-key: ${KEY}`);
   const code = execFileSync('curl', args, { input: body }).toString().trim();
