@@ -41,7 +41,7 @@ export class BaySim {
     // drydock
     if (this.building) {
       const before = this.progress;
-      this.progress += dt * alive.length * 0.0125 * d.prod * (1 + this.battleshipsBuilt * 0.25);
+      this.progress += dt * alive.length * 0.0125 * d.prod * (d.levRate ?? 1) * (1 + this.battleshipsBuilt * 0.25);
       this.checkMilestones(before);
       g.shipyard.setProgress(this.progress / 100);
       if (this.progress >= 100) this.launch();
@@ -108,7 +108,7 @@ export class BaySim {
     if (f.level === 3) this.g.comms.say('control', `Kestrel, the ${f.island.name} foundry has expanded. Expect missile sites there now.`, 1, 'lvl', 20);
   }
 
-  tryBuild(f: Factory) {
+  tryBuild(f: Factory, preferSam = false) {
     const g = this.g;
     f.defenses = f.defenses.filter((e) => e.alive);
     const cap = 2 + f.level * 2;
@@ -118,7 +118,7 @@ export class BaySim {
     for (const d of f.defenses) counts[d.kind] = (counts[d.kind] ?? 0) + 1;
     let e: Entity | null = null;
     const r = Math.random();
-    if (f.level >= 3 && counts.sam < f.level - 2 && r < 0.4) {
+    if (f.level >= 3 && counts.sam < f.level - 2 && (preferSam || r < 0.4)) {
       const s = findLandSpot(f.x, f.z, 50, 130); if (s) e = new SAMSite(g, s.x, s.y, f);
     } else if (counts.boat < Math.ceil(f.level / 2) && r < 0.55) {
       e = new PatrolBoat(g, f.island, f);
@@ -207,6 +207,8 @@ export interface Difficulty {
   maxJets: number;
   lives: number;
   ciws: number;
+  /** Leviathan construction speed multiplier (operations normalise it for their foundry count) */
+  levRate?: number;
 }
 
 export const DIFFICULTIES: Record<string, Difficulty> = {
@@ -216,3 +218,37 @@ export const DIFFICULTIES: Record<string, Difficulty> = {
 };
 
 export const tmpV = new THREE.Vector3();
+
+// ---------------------------------------------------------------------------
+// Operations: the campaign, then harder post-game operations unlocked one by one.
+
+export interface Operation {
+  id: number;
+  name: string;
+  tagline: string;
+  foundries: number;
+  prod: number;       // enemy production multiplier
+  startLevels: number[]; // starting grade for foundries, in island order (missing = 1)
+  bossHp: number;
+  extraJets: number;
+  bomberEarly: number; // multiplier on when bombers start (lower = sooner)
+  lev: number;         // Leviathan build-speed multiplier (before normalising for foundry count)
+}
+
+export const OPERATIONS: Operation[] = [
+  { id: 1, name: 'Cinder Reach', tagline: 'The original raid. Six foundries, one dreadnought.', foundries: 6, prod: 1, startLevels: [], bossHp: 1, extraJets: 0, bomberEarly: 1, lev: 1 },
+  { id: 2, name: 'Ember Tide', tagline: 'The Combine rebuilt and dug in. Eight foundries, half of them already expanded.', foundries: 8, prod: 1.2, startLevels: [2, 1, 2, 2, 1, 2, 1, 1], bossHp: 1.2, extraJets: 1, bomberEarly: 0.8, lev: 1.15 },
+  { id: 3, name: 'Iron Crown', tagline: 'Their last stand. Ten fortified foundries, missile sites from the start, and a heavier Leviathan.', foundries: 10, prod: 1.4, startLevels: [3, 2, 2, 3, 2, 2, 2, 2, 2, 2], bossHp: 1.4, extraJets: 2, bomberEarly: 0.65, lev: 1.3 },
+];
+
+/** difficulty x operation, so every operation can be played on every difficulty */
+export function combine(d: Difficulty, op: Operation): Difficulty {
+  return {
+    ...d,
+    prod: d.prod * op.prod,
+    bossHp: d.bossHp * op.bossHp,
+    maxJets: d.maxJets + op.extraJets,
+    bomberStart: d.bomberStart * op.bomberEarly,
+    levRate: op.lev * (6 / op.foundries),
+  };
+}

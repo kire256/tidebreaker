@@ -3,6 +3,7 @@ import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { ACHIEVEMENTS } from './achievements';
+import { OPERATIONS } from './sim';
 
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
@@ -20,9 +21,29 @@ function syncMenu() {
   ($('opt-vibe') as HTMLInputElement).checked = game.settings.vibration;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
+  renderOps();
   $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
+}
+const opBtns = OPERATIONS.map((op) => {
+  const b = document.createElement('button');
+  b.addEventListener('click', () => {
+    if (!game.opUnlocked(op.id)) { $('op-tag').textContent = `Win Operation ${OPERATIONS[op.id - 2].name} to unlock.`; return; }
+    game.settings.op = op.id; game.saveSettings(); renderOps();
+  });
+  $('ops').appendChild(b);
+  return b;
+});
+function renderOps() {
+  const won = game.opsWon;
+  if (!game.opUnlocked(game.settings.op)) game.settings.op = 1;
+  OPERATIONS.forEach((op, i) => {
+    const b = opBtns[i], locked = !game.opUnlocked(op.id);
+    b.className = 'op' + (op.id === game.settings.op ? ' sel' : '') + (locked ? ' locked' : '') + (op.id <= won ? ' won' : '');
+    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
+  });
+  $('op-tag').textContent = OPERATIONS[game.settings.op - 1].tagline;
 }
 syncMenu();
 
@@ -144,7 +165,7 @@ const nav = (() => {
     if (keys.hit('ArrowUp')) dir = 'up', repeatT = 0, lastDir = '';
     if (keys.hit('ArrowDown')) dir = 'down', repeatT = 0, lastDir = '';
     const usingPad = !!p && (a || b || start || dir !== '');
-    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
+    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => root.id === 'menu' ? e.id === 'btn-start' : e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
     if (dir) {
       repeatT -= dt;
       if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }

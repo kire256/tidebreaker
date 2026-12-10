@@ -25,6 +25,11 @@
   "text": "Target destroyed. Scratch one foundry."
  },
  {
+  "id": "4ece8f48",
+  "speaker": "control",
+  "text": "Outstanding, Kestrel. One foundry left. Finish it."
+ },
+ {
   "id": "504e8052",
   "speaker": "enemy",
   "text": "Attention Meridian. Every foundry you burn will be rebuilt twice over."
@@ -80,6 +85,16 @@
   "text": "Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count."
  },
  {
+  "id": "092a8205",
+  "speaker": "control",
+  "text": "Kestrel, Meridian Control. Operation Ember Tide is go. Eight foundries this time, and they are ready for you."
+ },
+ {
+  "id": "2139b770",
+  "speaker": "control",
+  "text": "Kestrel, Meridian Control. Operation Iron Crown is go. Ten foundries, all fortified. This is the big one."
+ },
+ {
   "id": "9607876a",
   "speaker": "pilot",
   "text": "Copy, Meridian. Kestrel lifting."
@@ -120,6 +135,11 @@
   "text": "Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!"
  },
  {
+  "id": "bdc2a72c",
+  "speaker": "control",
+  "text": "Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!"
+ },
+ {
   "id": "0ae9e508",
   "speaker": "pilot",
   "text": "Copy that, Meridian. Kestrel coming home."
@@ -140,11 +160,6 @@
   "text": "Kestrel, a squall is moving in. Visibility is dropping."
  },
  {
-  "id": "4ece8f48",
-  "speaker": "control",
-  "text": "Outstanding, Kestrel. One foundry left. Finish it."
- },
- {
   "id": "4dbe7b64",
   "speaker": "narrator",
   "text": "The Cinder Reach. Nineteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night."
@@ -163,6 +178,26 @@
   "id": "4d0ae0dc",
   "speaker": "narrator",
   "text": "You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting."
+ },
+ {
+  "id": "236b4cde",
+  "speaker": "narrator",
+  "text": "The Combine has rebuilt. Eight foundries now, half of them already expanded, and convoys running day and night."
+ },
+ {
+  "id": "ea7417be",
+  "speaker": "narrator",
+  "text": "Operation Ember Tide. Destroy all eight foundries before the new Leviathan sails, and keep the Meridian afloat."
+ },
+ {
+  "id": "be158f6c",
+  "speaker": "narrator",
+  "text": "This is their last stand. Ten fortified foundries, with missile sites guarding them from the start."
+ },
+ {
+  "id": "3de8df65",
+  "speaker": "narrator",
+  "text": "Operation Iron Crown. Destroy all ten foundries and break the Combine for good. Good hunting, Kestrel."
  },
  {
   "id": "d8c819d4",
@@ -438,6 +473,66 @@
   "id": "c68b9c5e",
   "speaker": "control",
   "text": "Kestrel, the Cobalt Key foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "168206cf",
+  "speaker": "control",
+  "text": "Kestrel, the Weir Holm foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "e12a626f",
+  "speaker": "control",
+  "text": "Kestrel, the Brightwater foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "3a90bfd6",
+  "speaker": "control",
+  "text": "Kestrel, the Lowtide foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "2ae8004c",
+  "speaker": "control",
+  "text": "Kestrel, the Gannet Isle foundry has expanded. Expect missile sites there now."
+ },
+ {
+  "id": "d2b54914",
+  "speaker": "control",
+  "text": "Confirmed kill. 2 foundries remain."
+ },
+ {
+  "id": "711aecbf",
+  "speaker": "control",
+  "text": "Confirmed kill. 3 foundries remain."
+ },
+ {
+  "id": "8d3be6f6",
+  "speaker": "control",
+  "text": "Confirmed kill. 4 foundries remain."
+ },
+ {
+  "id": "88091a99",
+  "speaker": "control",
+  "text": "Confirmed kill. 5 foundries remain."
+ },
+ {
+  "id": "7816dc08",
+  "speaker": "control",
+  "text": "Confirmed kill. 6 foundries remain."
+ },
+ {
+  "id": "e40101d3",
+  "speaker": "control",
+  "text": "Confirmed kill. 7 foundries remain."
+ },
+ {
+  "id": "b3ce9cda",
+  "speaker": "control",
+  "text": "Confirmed kill. 8 foundries remain."
+ },
+ {
+  "id": "27300e3d",
+  "speaker": "control",
+  "text": "Confirmed kill. 9 foundries remain."
  },
  {
   "id": "23f29c04",

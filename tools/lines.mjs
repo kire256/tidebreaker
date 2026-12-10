@@ -40,6 +40,9 @@ export function collect(root) {
     for (let left = 2; left <= 5; left++) add('control', `Confirmed kill on ${n}. ${left} foundries remain.`);
     add('control', `Kestrel, the ${n} foundry has expanded. Expect missile sites there now.`);
   }
+  // later operations: extra foundry islands and generic kill counts
+  for (const n of ['Weir Holm', 'Brightwater', 'Lowtide', 'Gannet Isle']) add('control', `Kestrel, the ${n} foundry has expanded. Expect missile sites there now.`);
+  for (let left = 2; left <= 9; left++) add('control', `Confirmed kill. ${left} foundries remain.`);
   for (const m of [50, 75]) add('control', `Intel says the Leviathan is ${m} percent complete.`);
   return [...out.values()];
 }

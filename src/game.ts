@@ -9,7 +9,7 @@ import { Weather } from './weather';
 import { Achievements } from './achievements';
 import { Player, padPos } from './player';
 import { Ambient, villageSites } from './ambient';
-import { BaySim, DIFFICULTIES, Difficulty } from './sim';
+import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from './sim';
 import {
   Entity, Carrier, Factory, Shipyard, Hangar, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
@@ -32,6 +32,7 @@ export interface Settings {
   quality: 'auto' | 'high' | 'low';
   difficulty: string;
   camera: 'tactical' | 'chase';
+  op: number;
 }
 
 const FLAVOR = [
@@ -82,6 +83,7 @@ export class Game {
   lives = 3;
   bonusAt = [25000, 60000, 100000];
   diff: Difficulty = DIFFICULTIES.veteran;
+  op: Operation = OPERATIONS[0];
   settings: Settings;
   stats = this.freshStats();
   camTarget = new THREE.Vector3(0, 0, CARRIER_POS.z);
@@ -101,7 +103,7 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1 }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const mobile = window.matchMedia?.('(pointer: coarse)').matches;
     this.mobile = !!mobile;
@@ -224,7 +226,7 @@ export class Game {
 
   private buildStatic() {
     // ports
-    for (const isl of ISLANDS) if (isl.factory) {
+    for (const isl of ISLANDS) if (isl.factory || isl.factoryOp) {
       let dx = 0 - isl.x, dz = 350 - isl.z;
       if (isl.shipyard) { dx = 1; dz = 0.25; }
       isl.port = coastPoint(isl, dx, dz, -8, 26);
@@ -243,11 +245,17 @@ export class Game {
     if (this.player) this.player.obj.removeFromParent();
     if (!this.staticBuilt) this.buildStatic();
 
-    this.diff = DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran;
+    this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
+    this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
     this.carrier = new Carrier(this);
     this.add(this.carrier);
     for (const isl of ISLANDS) {
-      if (isl.factory) { const f = new Factory(this, isl); this.factories.push(f); this.add(f); }
+      if (this.isFactory(isl)) {
+        const f = new Factory(this, isl);
+        const lvl = this.op.startLevels[this.factories.length] ?? 1;
+        if (lvl > 1) f.setLevel(lvl);
+        this.factories.push(f); this.add(f);
+      }
       if (isl.shipyard) {
         const c = coastPoint(isl, 0, 1, -9, 0);
         this.shipyard = new Shipyard(this, c.x, c.y + 92);
@@ -272,7 +280,8 @@ export class Game {
     }
     this.sim = new BaySim(this);
     // seed some starting defenses
-    for (const f of this.factories) for (let i = 0; i < 2; i++) { f.stock += 18; this.sim.tryBuild(f); }
+    // expanded foundries (later operations) start with more, and grade 3 ones with a missile site
+    for (const f of this.factories) for (let i = 0; i < 1 + f.level; i++) { f.stock += 18; this.sim.tryBuild(f, i === 0); }
     this.player = new Player(this);
     this.player.respawn();
     this.player.invuln = 0;
@@ -297,6 +306,11 @@ export class Game {
   }
 
   add(e: Entity) { this.entities.push(e); this.scene.add(e.obj); }
+
+  isFactory(isl: { factory?: boolean; factoryOp?: number }) { return !!isl.factory || (isl.factoryOp !== undefined && this.op.id >= isl.factoryOp); }
+  /** highest operation won so far (0 = none) */
+  get opsWon() { return Number(store.get('tidebreaker.opsWon', '0')) || 0; }
+  opUnlocked(id: number) { return id >= 1 && id <= OPERATIONS.length && id <= this.opsWon + 1; }
 
   // ---------------------------------------------------------------------------
   // Projectiles & combat
@@ -509,7 +523,9 @@ export class Game {
         this.ambient.scare(e.x, e.z, 200);
         if (left === 0) { this.startVictory(); return; }
         this.comms.say('pilot', ['Foundry is down!', 'Direct hit, the foundry is burning!', 'Target destroyed. Scratch one foundry.'], 1);
-        this.comms.say('control', left === 1 ? 'Outstanding, Kestrel. One foundry left. Finish it.' : `Confirmed kill on ${(e as Factory).island.name}. ${left} foundries remain.`, 1);
+        if (left === 1) this.comms.say('control', 'Outstanding, Kestrel. One foundry left. Finish it.', 1);
+        else if (this.op.id === 1) this.comms.say('control', `Confirmed kill on ${(e as Factory).island.name}. ${left} foundries remain.`, 1);
+        else this.comms.say('control', `Confirmed kill. ${left} foundries remain.`, 1);
         if (left === 3) this.comms.say('enemy', 'Attention Meridian. Every foundry you burn will be rebuilt twice over.', 1);
         break;
       }
@@ -623,9 +639,11 @@ export class Game {
     this.audio.music?.play('game');
     this.player.respawn();
     this.comms.ticker('Operation Tidebreaker is under way', 'good');
-    this.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 1);
+    if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 1);
+    else if (this.op.id === 2) this.comms.say('control', 'Kestrel, Meridian Control. Operation Ember Tide is go. Eight foundries this time, and they are ready for you.', 1);
+    else this.comms.say('control', 'Kestrel, Meridian Control. Operation Iron Crown is go. Ten foundries, all fortified. This is the big one.', 1);
     this.comms.say('pilot', 'Copy, Meridian. Kestrel lifting.', 1);
-    this.hud.bigMessage('DESTROY THE SIX FOUNDRIES', 'info', 4);
+    this.hud.bigMessage(`DESTROY THE ${['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'][this.factories.length] ?? this.factories.length} FOUNDRIES`, 'info', 4);
   }
 
   togglePause() {
@@ -645,7 +663,12 @@ export class Game {
 
   startVictory() {
     const a = this.ach, s = this.stats, d = this.settings.difficulty;
-    a.unlock('tidebreaker');
+    if (this.op.id === 1) a.unlock('tidebreaker');
+    if (this.op.id === 2) a.unlock('ember_tide');
+    if (this.op.id === 3) a.unlock('iron_crown');
+    const newlyUnlocked = this.op.id > this.opsWon && this.op.id < OPERATIONS.length;
+    if (this.op.id > this.opsWon) store.set('tidebreaker.opsWon', String(this.op.id));
+    if (newlyUnlocked) this.comms.ticker(`NEW OPERATION UNLOCKED: ${OPERATIONS[this.op.id].name.toUpperCase()}`, 'good');
     if (d === 'veteran' || d === 'ace') a.unlock('veteran_win');
     if (d === 'ace') a.unlock('ace_win');
     if (s.deaths === 0) a.unlock('not_a_scratch');
@@ -703,8 +726,9 @@ export class Game {
       : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.';
     el.querySelector('.db-stats')!.innerHTML = `<table>
       ${row('Mission time', fmtTime(this.time))}
+      ${row('Operation', this.op.name)}
       ${row('Difficulty', this.diff.name)}
-      ${row('Foundries destroyed', `${s.factories} / 6`)}
+      ${row('Foundries destroyed', `${s.factories} / ${this.factories.length}`)}
       ${row('Dreadnoughts sunk', s.battleships)}
       ${row('Convoy ships sunk', s.convoys)}
       ${row('Aircraft downed', s.aircraft)}
@@ -823,7 +847,7 @@ export class Game {
   idleLine() {
     const r = Math.random();
     if (this.state !== 'playing') return pick(FLAVOR);
-    if (r < 0.25) return `Foundries operational: ${this.factories.filter((f) => f.alive).length} of 6`;
+    if (r < 0.25) return `Foundries operational: ${this.factories.filter((f) => f.alive).length} of ${this.factories.length}`;
     if (r < 0.4 && this.sim.building) return `Drydock watch: Leviathan estimated ${Math.floor(this.sim.progress)}% complete`;
     if (r < 0.5) return `Convoys at sea: ${this.entities.filter((e) => e.kind === 'freighter').length}`;
     return pick(FLAVOR);
@@ -923,6 +947,17 @@ export class Game {
     { from: [500, 160, 700], to: [-500, 160, 700], look: [0, 0, 400], text: 'Six foundries feed it. Their convoys trade steel between the islands. Every ship you sink slows them down.' },
     { from: [220, 90, 1650], to: [120, 70, 1450], look: [0, 14, 1360], text: 'You fly the gunship Kestrel from the carrier Meridian. Destroy all six foundries, and keep the Meridian afloat. Good hunting.' },
   ];
+  /** per-operation replacements for intro shots 2 and 3 */
+  private introVariants: Record<number, string[]> = {
+    2: [
+      { text: 'The Combine has rebuilt. Eight foundries now, half of them already expanded, and convoys running day and night.' },
+      { text: 'Operation Ember Tide. Destroy all eight foundries before the new Leviathan sails, and keep the Meridian afloat.' },
+    ].map((v) => v.text),
+    3: [
+      { text: 'This is their last stand. Ten fortified foundries, with missile sites guarding them from the start.' },
+      { text: 'Operation Iron Crown. Destroy all ten foundries and break the Combine for good. Good hunting, Kestrel.' },
+    ].map((v) => v.text),
+  };
 
   private introCine(_dt: number) {
     const c = this.cine!;
@@ -933,7 +968,8 @@ export class Game {
     if (idx !== c.phase) {
       c.phase = idx;
       this.comms.stopAll();
-      this.comms.say('narrator', shot.text, 2);
+      const text = this.introVariants[this.op.id]?.[idx - 2] ?? shot.text;
+      this.comms.say('narrator', text, 2);
       const sy = this.shipyard, f = this.factories[1], cz = CARRIER_POS.z, cx = CARRIER_POS.x;
       if (idx === 1) { shot.look = [sy.x, 10, sy.z]; shot.from = [sy.x + 260, 140, sy.z + 320]; shot.to = [sy.x + 140, 110, sy.z + 110]; }
       if (idx === 2) { shot.look = [f.x, 0, f.z]; shot.from = [f.x + 260, 170, f.z + 260]; shot.to = [f.x - 200, 150, f.z + 220]; }
@@ -958,7 +994,8 @@ export class Game {
         this.audio.music?.play('victory');
         document.body.classList.add('cinematic');
         this.hud.show(false);
-        this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
+        if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
+        else this.comms.say('control', 'Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!', 2);
         this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
         this.env.frozen = true;
         p.autoTarget = padPos();

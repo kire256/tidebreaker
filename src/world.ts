@@ -8,6 +8,8 @@ export interface Island {
   plateau: number; seed: number;
   peaks: Peak[];
   factory?: boolean;
+  /** foundry here only in this operation and later */
+  factoryOp?: number;
   village?: boolean;
   airfield?: boolean;
   radar?: boolean;
@@ -44,13 +46,13 @@ export const ISLANDS: Island[] = [
   { name: 'Tern Rock', x: 1100, z: -1700, r: 200, plateau: 6, seed: 6.6, peaks: [{ x: 1150, z: -1770, r: 80, h: 26 }], village: true, radar: true, lighthouse: true },
   { name: 'Palm Cay', x: -520, z: 350, r: 80, plateau: 3, seed: 7.1, peaks: [] },
   { name: 'Little Moss', x: 560, z: 1650, r: 75, plateau: 3, seed: 8.4, peaks: [] },
-  { name: 'Weir Holm', x: -2050, z: 1100, r: 105, plateau: 4, seed: 9.9, peaks: [{ x: -2050, z: 1120, r: 50, h: 12 }], village: true },
-  { name: 'Brightwater', x: 2050, z: 450, r: 125, plateau: 4, seed: 10.7, peaks: [], village: true, lighthouse: true },
+  { name: 'Weir Holm', x: -2050, z: 1100, r: 105, plateau: 4, seed: 9.9, peaks: [{ x: -2050, z: 1120, r: 50, h: 12 }], village: true, factoryOp: 2 },
+  { name: 'Brightwater', x: 2050, z: 450, r: 125, plateau: 4, seed: 10.7, peaks: [], village: true, lighthouse: true, factoryOp: 2 },
   { name: 'Skerry', x: 2000, z: -1850, r: 80, plateau: 3, seed: 11.2, peaks: [] },
   { name: 'Heron Bank', x: -2050, z: -1450, r: 95, plateau: 4, seed: 12.5, peaks: [] },
-  { name: 'Lowtide', x: 560, z: -2150, r: 120, plateau: 4, seed: 13.8, peaks: [], village: true },
+  { name: 'Lowtide', x: 560, z: -2150, r: 120, plateau: 4, seed: 13.8, peaks: [], village: true, factoryOp: 3 },
   { name: 'Saltspit', x: -560, z: 2150, r: 95, plateau: 4, seed: 14.2, peaks: [], village: true, lighthouse: true },
-  { name: 'Gannet Isle', x: 1850, z: 1950, r: 115, plateau: 4, seed: 15.6, peaks: [{ x: 1880, z: 1980, r: 50, h: 14 }], village: true },
+  { name: 'Gannet Isle', x: 1850, z: 1950, r: 115, plateau: 4, seed: 15.6, peaks: [{ x: 1880, z: 1980, r: 50, h: 14 }], village: true, factoryOp: 3 },
   { name: 'Driftwood', x: -1850, z: 2000, r: 100, plateau: 3, seed: 16.9, peaks: [] },
   { name: 'Elder Isle', x: 2200, z: -1000, r: 100, plateau: 4, seed: 17.3, peaks: [] },
   { name: 'Moth Rock', x: 600, z: 100, r: 70, plateau: 3, seed: 18.8, peaks: [] },
