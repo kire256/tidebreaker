@@ -57,6 +57,22 @@ export class HUD {
   hurt() { this.hurtT = 0.35; }
   missileWarning() { this.missileT = 1.5; this.g.audio.warn(); }
   flashCarrier() { this.carrierFlashT = 0.5; }
+  private achQueue: { name: string; desc: string; icon: string }[] = [];
+  private achBusy = false;
+  /** slide-in toast for an unlocked achievement; queued so several never overlap */
+  achievement(a: { name: string; desc: string; icon: string }) {
+    this.achQueue.push(a);
+    if (!this.achBusy) this.nextAch();
+  }
+  private nextAch() {
+    const a = this.achQueue.shift();
+    const el = document.getElementById('ach-toast');
+    if (!a || !el) { this.achBusy = false; return; }
+    this.achBusy = true;
+    el.innerHTML = `<div class="ach-ico">${a.icon}</div><div><div class="ach-head">ACHIEVEMENT UNLOCKED</div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div></div>`;
+    el.classList.add('show');
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => this.nextAch(), 450); }, 3600);
+  }
   flashTurbo() { $('turbo-bar').classList.remove('flash'); void ($('turbo-bar') as HTMLElement).offsetWidth; $('turbo-bar').classList.add('flash'); }
   flashFlares() { $('flares').classList.remove('flash'); void ($('flares') as HTMLElement).offsetWidth; $('flares').classList.add('flash'); }
   flashBombs() { $('bombs').classList.remove('flash'); void ($('bombs') as HTMLElement).offsetWidth; $('bombs').classList.add('flash'); }

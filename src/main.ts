@@ -2,6 +2,7 @@ import { Game } from './game';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { ACHIEVEMENTS } from './achievements';
 
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
@@ -19,6 +20,7 @@ function syncMenu() {
   ($('opt-vibe') as HTMLInputElement).checked = game.settings.vibration;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
+  $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
 }
@@ -50,6 +52,24 @@ let optionsFrom: HTMLElement | null = null;
 function openOptions(from: HTMLElement) { optionsFrom = from; syncMenu(); from.classList.remove('show'); options.classList.add('show'); nav.reset(); }
 function closeOptions() { if (game.state === 'paused') game.audio.ctx?.suspend(); options.classList.remove('show'); optionsFrom?.classList.add('show'); optionsFrom = null; nav.reset(); }
 $('btn-options').addEventListener('click', () => openOptions(menu));
+
+// achievements list
+const achEl = $('achievements');
+function renderAchievements() {
+  const a = game.ach, n = a.unlockedCount, total = ACHIEVEMENTS.length;
+  $('ach-count').textContent = `${n} / ${total}`;
+  ($('ach-fill') as HTMLElement).style.width = `${(n / total) * 100}%`;
+  // unlocked first (newest first), then locked in list order
+  const list = [...ACHIEVEMENTS].sort((x, y) => (a.data.unlocked[y.id] ?? 0) - (a.data.unlocked[x.id] ?? 0));
+  $('ach-list').innerHTML = list.map((d) => {
+    const t = a.data.unlocked[d.id];
+    return `<div class="ach ${t ? 'on' : ''}"><div class="ach-ico">${d.icon}</div><div><div class="ach-name">${d.name}</div><div class="ach-desc">${d.desc}</div>${t ? `<div class="ach-date">Unlocked ${new Date(t).toLocaleDateString()}</div>` : ''}</div></div>`;
+  }).join('');
+}
+function openAch() { renderAchievements(); menu.classList.remove('show'); achEl.classList.add('show'); $('ach-list').scrollTop = 0; nav.reset(); }
+function closeAch() { achEl.classList.remove('show'); syncMenu(); menu.classList.add('show'); nav.reset(); }
+$('btn-ach').addEventListener('click', openAch);
+$('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 $('btn-options-back').addEventListener('click', closeOptions);
 
@@ -70,7 +90,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 // Up/down moves the highlight, left/right nudges sliders and dropdowns, A activates, B goes back.
 const nav = (() => {
   let idx = 0, cur: HTMLElement | null = null, prev: Record<number, boolean> = {}, repeatT = 0, lastDir = '';
-  const overlays = ['options', 'pause', 'debrief', 'menu'];
+  const overlays = ['achievements', 'options', 'pause', 'debrief', 'menu'];
   const visible = () => overlays.map((id) => $(id)).find((el) => el.classList.contains('show')) ?? null;
   const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
     .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
@@ -87,6 +107,7 @@ const nav = (() => {
     const list = items(root);
     if (!list.length) return;
     const el = list[Math.min(idx, list.length - 1)];
+    if (root.id === 'achievements' && (dir === 'up' || dir === 'down')) { $('ach-list').scrollBy({ top: dir === 'up' ? -90 : 90 }); return; }
     if (dir === 'up') { idx--; focus(list); }
     else if (dir === 'down') { idx++; focus(list); }
     else if (dir === 'left' || dir === 'right') {
@@ -99,6 +120,7 @@ const nav = (() => {
       else if (el instanceof HTMLButtonElement) el.click();
     } else if (dir === 'b') {
       if (root.id === 'options') closeOptions();
+      else if (root.id === 'achievements') closeAch();
       else if (root.id === 'pause' && game.state === 'paused') game.togglePause();
     }
   }
@@ -122,13 +144,13 @@ const nav = (() => {
     if (keys.hit('ArrowUp')) dir = 'up', repeatT = 0, lastDir = '';
     if (keys.hit('ArrowDown')) dir = 'down', repeatT = 0, lastDir = '';
     const usingPad = !!p && (a || b || start || dir !== '');
-    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
+    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
     if (dir) {
       repeatT -= dt;
       if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }
     } else { lastDir = ''; repeatT = 0; }
     if (a && cur) act('a', root);
-    if (b || (root.id === 'options' && keys.hit('Escape'))) act('b', root);
+    if (b || ((root.id === 'options' || root.id === 'achievements') && keys.hit('Escape'))) act('b', root);
     // Start launches from the main menu and leaves the debrief (in game it is the pause key)
     if (start && root.id === 'menu') $('btn-start').click();
     else if (start && root.id === 'debrief') game.backToMenu();
@@ -152,6 +174,7 @@ requestAnimationFrame(frame);
 if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
     if (options.classList.contains('show')) closeOptions();
+    else if (achEl.classList.contains('show')) closeAch();
     else if (game.state === 'playing') game.togglePause();
     else if (game.state === 'paused') game.togglePause();
     else if (game.state === 'intro') game.startPlaying();

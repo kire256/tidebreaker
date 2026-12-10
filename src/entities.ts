@@ -741,7 +741,7 @@ export class Shipyard extends Entity {
   }
   damage(amount: number, kind: 'bullet' | 'bomb' | 'blast') {
     if (kind === 'bullet') { this.g.particles.sparks(this.x + rand(-10, 10), 10, this.z + rand(-40, 40), 2); return; }
-    if (kind === 'bomb') this.g.sim.sabotage();
+    if (kind === 'bomb') { this.g.sim.sabotage(); this.g.ach.unlock('setback'); }
   }
 }
 

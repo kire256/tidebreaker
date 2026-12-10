@@ -75,8 +75,8 @@ body.cinematic #bars .top, body.cinematic #bars .bottom { height: 9vh; }
 body.intro #skip-hint { opacity: 1; }
 
 /* ---------- menus ---------- */
-#menu, #pause, #debrief, #options { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10; }
-#menu.show, #pause.show, #debrief.show, #options.show { display: flex; }
+#menu, #pause, #debrief, #options, #achievements { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10; }
+#menu.show, #pause.show, #debrief.show, #options.show, #achievements.show { display: flex; }
 #options { background: rgba(3, 8, 14, 0.7); z-index: 12; }
 #options .menu-inner { width: min(420px, 92vw); }
 .sliders { display: flex; flex-direction: column; gap: 14px; margin: 18px 0; text-align: left; color: #9fc4d8; font-size: 14px; }
@@ -203,3 +203,37 @@ body.touch .kb-only { display: none; }
 #skip-hint .kb-only { display: inline; }
 body.touch #skip-hint .kb-only { display: none; }
 body.touch #skip-hint .touch-only { display: inline; }
+
+/* ---------- achievements ---------- */
+#achievements { background: rgba(3, 8, 14, 0.75); z-index: 12; }
+#achievements .menu-inner { width: min(760px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.ach-progress { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 6px 0 14px; color: #cfe6f2; font-weight: 700; }
+.ach-progress .bar { width: 260px; }
+#ach-fill { background: linear-gradient(90deg, #f0a030, #ffd060); }
+#ach-list { overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; padding: 2px 4px 2px 2px; min-height: 0; }
+.ach { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(160,210,240,0.12); }
+.ach .ach-ico, #ach-toast .ach-ico { font-variant-emoji: text; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; color: #fff; }
+.ach .ach-ico { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; background: rgba(255,255,255,0.06); filter: grayscale(1); opacity: 0.45; }
+.ach .ach-name { font-weight: 800; font-size: 13px; color: #8aa4b4; }
+.ach .ach-desc { font-size: 11.5px; color: #6f8a9b; line-height: 1.3; }
+.ach .ach-date { font-size: 10px; color: #c99a4a; margin-top: 2px; }
+.ach.on { background: rgba(240,160,48,0.10); border-color: rgba(240,160,48,0.45); }
+.ach.on .ach-ico { filter: none; opacity: 1; background: radial-gradient(circle, #ffd27a, #e0782e); box-shadow: 0 0 10px rgba(255,170,60,0.5); }
+.ach.on .ach-name { color: #ffe2a8; }
+.ach.on .ach-desc { color: #bcd3e0; }
+#btn-ach-back { align-self: center; margin-top: 12px; }
+#ach-toast { position: fixed; top: 16px; left: 50%; transform: translate(-50%, -140%); display: flex; gap: 12px; align-items: center; padding: 10px 18px 10px 12px; border-radius: 12px; background: rgba(8,20,32,0.92); border: 1px solid rgba(255,190,90,0.6); box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 18px rgba(255,170,60,0.25); z-index: 20; transition: transform 0.45s cubic-bezier(.2,1.4,.4,1); pointer-events: none; min-width: 260px; }
+#ach-toast.show { transform: translate(-50%, 0); }
+#ach-toast .ach-ico { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 21px; background: radial-gradient(circle, #ffd27a, #e0782e); }
+#ach-toast .ach-head { font-size: 10px; letter-spacing: 0.2em; color: #ffc864; font-weight: 800; }
+#ach-toast .ach-name { font-size: 16px; font-weight: 900; color: #fff; }
+#ach-toast .ach-desc { font-size: 12px; color: #a9c6d6; }
+@media (max-width: 900px), (max-height: 520px) {
+  #achievements { align-items: flex-start; padding: 8px 0; }
+  #achievements .menu-inner { max-height: 96vh; padding: 12px 14px; }
+  #ach-list { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ach { padding: 6px 8px; }
+  #ach-toast { top: 8px; transform: translate(-50%, -140%) scale(0.85); }
+  #ach-toast.show { transform: translate(-50%, 0) scale(0.85); }
+}
+@media (max-width: 600px) { #ach-list { grid-template-columns: 1fr; } }

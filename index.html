@@ -57,7 +57,7 @@
           <select id="opt-diff"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="ace">Ace</option></select>
         </label>
       </div>
-      <div class="menu-btns"><button id="btn-start">LAUNCH</button><button id="btn-options" class="ghost">OPTIONS</button></div>
+      <div class="menu-btns"><button id="btn-start">LAUNCH</button><button id="btn-options" class="ghost">OPTIONS</button><button id="btn-ach" class="ghost">ACHIEVEMENTS</button></div>
       <div class="howto">
         <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb FLARE to decoy missiles and TURBO for a speed boost. Landscape works best.</div>
         <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B bomb · LB or LT flares · X or left stick click turbo · Start pause</div>
@@ -70,6 +70,14 @@
   </div>
 
   <div id="pause"><div class="menu-inner small"><h2>PAUSED</h2><button id="btn-resume">RESUME</button><button id="btn-pause-options" class="ghost">OPTIONS</button><button id="btn-quit" class="ghost">ABANDON MISSION</button></div></div>
+
+  <div id="achievements"><div class="menu-inner">
+    <h2>ACHIEVEMENTS</h2>
+    <div class="ach-progress"><div class="bar wide"><div id="ach-fill"></div></div><span id="ach-count"></span></div>
+    <div id="ach-list"></div>
+    <button id="btn-ach-back">BACK</button>
+  </div></div>
+  <div id="ach-toast"></div>
 
   <div id="options"><div class="menu-inner small">
     <h2>OPTIONS</h2>

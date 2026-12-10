@@ -6,6 +6,7 @@ import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
 import { Weather } from './weather';
+import { Achievements } from './achievements';
 import { Player, padPos } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty } from './sim';
@@ -55,6 +56,7 @@ export class Game {
   env: Environment;
   water: Water;
   weather: Weather;
+  ach = new Achievements();
   particles: Particles;
   projRenderer: ProjectileRenderer;
   audio = new Audio();
@@ -131,6 +133,7 @@ export class Game {
     };
     this.weather.onThunder = (delay, power) => { this.audio.thunder(delay, power); this.rumble(0.25 * power, 220); };
     this.applyQuality();
+    this.ach.onUnlock = (a) => { this.hud.achievement(a); this.audio.achievement(); this.rumble(0.3, 160); };
     // bomb aim marker: where a bomb dropped right now would land
     const ringGeo = new THREE.RingGeometry(5.5, 7.5, 28).rotateX(-Math.PI / 2);
     this.bombRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -214,7 +217,7 @@ export class Game {
     this.comms.voices = s.voices && s.voice > 0.001;
   }
   saveSettings() { store.set('tidebreaker.settings', JSON.stringify(this.settings)); }
-  freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0, missiles: 0, flares: 0 }; }
+  freshStats() { return { shots: 0, bombs: 0, factories: 0, convoys: 0, aircraft: 0, ground: 0, battleships: 0, civilians: 0, deaths: 0, sabotage: 0, missiles: 0, flares: 0, sailed: 0 }; }
 
   // ---------------------------------------------------------------------------
   // World setup
@@ -391,7 +394,7 @@ export class Game {
           p.x = wrapCoord(p.x + p.vx * dt); p.z = wrapCoord(p.z + p.vz * dt);
           p.y = lerp(p.y0, p.y1, clamp(p.t / p.dur, 0, 1));
           if (Math.random() < dt * 40) this.particles.trail(p.x, p.y, p.z, 0xe0e0e0, 1.4);
-          if (p.decoy && wrapDist(p.x, p.z, p.decoy.x, p.decoy.z) < 7) { p.dead = true; this.particles.explosion(p.x, p.y, p.z, 0.5); this.audio.explosion(0.5, this.vol(p.x, p.z)); }
+          if (p.decoy && wrapDist(p.x, p.z, p.decoy.x, p.decoy.z) < 7) { p.dead = true; this.ach.unlock('smoke_mirrors'); this.particles.explosion(p.x, p.y, p.z, 0.5); this.audio.explosion(0.5, this.vol(p.x, p.z)); }
           else if (!p.lost && pl.targetable && dist(p.x, p.z, pl.x, pl.z) < 6) { p.dead = true; pl.damage(p.dmg); this.particles.explosion(p.x, p.y, p.z, 0.6); }
           else if (p.life <= 0) { p.dead = true; this.particles.explosion(p.x, p.y, p.z, 0.4); }
           break;
@@ -430,6 +433,7 @@ export class Game {
               this.audio.explosion(0.5, this.vol(m.x, m.z));
               this.addScore(25, m.x, m.y + 6, m.z, 'MISSILE');
               this.stats.missiles++;
+              this.ach.unlock('bullet_beats_rocket');
               break;
             }
             if (p.dead) break;
@@ -474,6 +478,7 @@ export class Game {
 
   addScore(n: number, x: number, y: number, z: number, label?: string) {
     this.score = Math.max(0, this.score + n);
+    if (this.score >= 30000 && this.state === 'playing') this.ach.unlock('high_roller');
     this.hud.float(x, y, z, `${label ? label + ' ' : ''}${n > 0 ? '+' : ''}${n}`, n < 0 ? 'bad' : '');
     if (this.bonusAt.length && this.score >= this.bonusAt[0]) {
       this.bonusAt.shift();
@@ -487,12 +492,17 @@ export class Game {
   onDestroyed(e: Entity, byPlayer: boolean) {
     if (this.state !== 'playing') return;
     if (byPlayer && e.score) this.addScore(e.score, e.x, e.y + 12, e.z);
+    if (byPlayer && e.team === 'enemy') this.ach.unlock('first_strike');
     if (byPlayer) this.sim.onPlayerKill(e);
     if (e.air) { this.ambient.scare(e.x, e.z, 40); }
     switch (e.kind) {
       case 'factory': {
         this.stats.factories++;
         this.rumble(0.9, 400);
+        this.ach.unlock('furnace_out');
+        if (this.stats.factories >= 3) this.ach.unlock('half_way');
+        if (this.weather.rain > 0.3) this.ach.unlock('storm_rider');
+        if (this.env.night > 0.6) this.ach.unlock('night_owl');
         const left = this.factories.filter((f) => f.alive).length;
         this.comms.ticker(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED — ${left} remaining`, 'good');
         this.hud.bigMessage(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED`, 'good');
@@ -505,17 +515,23 @@ export class Game {
       }
       case 'freighter':
         this.stats.convoys++;
+        if (byPlayer && this.stats.convoys >= 5) this.ach.unlock('convoy_hunter');
         this.comms.ticker(`Combine freighter sunk${(e as any).to === 'shipyard' ? ' — drydock deliveries delayed' : ''}`, 'good');
         this.comms.say('pilot', ['Freighter going down.', 'Convoy ship sunk.', 'That cargo is feeding the fish now.'], 0, 'convoy', 15);
         break;
       case 'jet':
       case 'bomber':
-        if (byPlayer) this.stats.aircraft++;
+        if (byPlayer) {
+          this.stats.aircraft++;
+          this.ach.count('aircraft', 1, 25, 'sky_sweeper');
+          if (e.kind === 'bomber') this.ach.unlock('bomber_bane');
+        }
         this.comms.ticker(`${e.label} shot down${byPlayer ? '' : ' by Meridian point defense'}`, 'good');
         if (byPlayer) this.comms.say('pilot', e.kind === 'bomber' ? ['Bomber down!', 'Splash one heavy!'] : ['Splash one bandit!', 'Fighter down!', 'Got him!'], 0, 'air', 10);
         break;
       case 'battleship':
         this.stats.battleships++;
+        this.ach.unlock('leviathan_down');
         this.sim.battleshipSunk();
         this.hud.bigMessage(`${e.label.toUpperCase()} SUNK`, 'good', 4);
         this.comms.ticker(`${e.label.toUpperCase()} SUNK — the dreadnought is going down`, 'good');
@@ -523,11 +539,13 @@ export class Game {
         this.comms.say('enemy', 'This changes nothing. The drydock is already laying a new keel.', 1);
         break;
       case 'hangar':
+        this.ach.unlock('grounded');
         this.comms.ticker('GULLREST AIRBASE DESTROYED — Combine air power grounded', 'good');
         this.hud.bigMessage('AIRBASE DESTROYED', 'good');
         this.comms.say('control', 'Gullrest airbase is out of action. No more fighters or bombers from there. Nice flying.', 1);
         break;
       case 'radar':
+        this.ach.unlock('lights_out');
         this.comms.ticker('Tern Rock radar destroyed — Combine gunners are flying blind', 'good');
         this.comms.say('control', 'Radar is down. Their gunners will be a lot less accurate now.', 1);
         break;
@@ -543,7 +561,7 @@ export class Game {
         this.startDefeat('carrier');
         break;
       default:
-        if (byPlayer && !e.air && e.team === 'enemy') this.stats.ground++;
+        if (byPlayer && !e.air && e.team === 'enemy') { this.stats.ground++; this.ach.count('ground', 1, 500, 'demolition'); }
     }
   }
 
@@ -556,6 +574,7 @@ export class Game {
   }
 
   onLanded() {
+    if (this.state === 'playing' && this.player.hp < this.player.maxHp * 0.15) this.ach.unlock('close_call');
     if (this.state === 'victory' && this.cine && this.cine.landedAt < 0) this.cine.landedAt = this.cine.t;
   }
 
@@ -625,6 +644,14 @@ export class Game {
   }
 
   startVictory() {
+    const a = this.ach, s = this.stats, d = this.settings.difficulty;
+    a.unlock('tidebreaker');
+    if (d === 'veteran' || d === 'ace') a.unlock('veteran_win');
+    if (d === 'ace') a.unlock('ace_win');
+    if (s.deaths === 0) a.unlock('not_a_scratch');
+    if (s.civilians === 0) a.unlock('clean_hands');
+    if (this.time < 20 * 60) a.unlock('blitz');
+    if (!s.sailed && !this.sim.battleship) a.unlock('stillborn');
     this.state = 'victory';
     this.cine = { t: 0, phase: 0, kind: 'victory', landedAt: -1, fw: 0, flotilla: [] };
     this.timeScale = 0.3;
@@ -728,6 +755,7 @@ export class Game {
     const dt = rawDt * this.timeScale;
     if (this.state === 'playing' || this.state === 'victory' || this.state === 'defeat') this.time += this.state === 'playing' ? dt : 0;
 
+    if (this.state === 'playing' && this.sim.battleship) this.stats.sailed = 1;
     this.weather.update(dt, this.clock, this.camTarget, this.env.night, this.state === 'playing');
     if ((this.state === 'menu' || this.state === 'intro' || this.state === 'victory') && this.weather.rain > 0) this.weather.clear();
     this.env.update(dt, this.camTarget, this.weather.rain, this.weather.flash);

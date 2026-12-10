@@ -135,6 +135,7 @@ export class Audio {
     this.rainGain.gain.setTargetAtTime(0.16 * level, this.t, 0.3);
   }
   turbo() { this.burst(0.3, 1.4, 'bandpass', 250, 2200, 1.8); this.tone(0.1, 0.9, 'sawtooth', 110, 330); this.tone(0.06, 0.6, 'square', 220, 660, 0.05); }
+  achievement() { [0, 0.09, 0.18, 0.3].forEach((w, i) => this.tone(0.11, i === 3 ? 0.5 : 0.14, 'triangle', mtof(79 + [0, 4, 7, 12][i]), undefined, w)); this.tone(0.05, 0.6, 'sine', mtof(91), undefined, 0.3); }
   whoosh(vol = 1) { this.burst(0.2 * vol, 1.2, 'bandpass', 300, 1400, 1.5); }
 
   startRotor() {
