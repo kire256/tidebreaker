@@ -27,6 +27,8 @@ export interface Settings {
   sfx: number;
   voice: number;
   shake: boolean;
+  vibration: boolean;
+  quality: 'auto' | 'high' | 'low';
   difficulty: string;
   camera: 'tactical' | 'chase';
 }
@@ -83,6 +85,12 @@ export class Game {
   camTarget = new THREE.Vector3(0, 0, CARRIER_POS.z);
   camPos = new THREE.Vector3(0, 300, CARRIER_POS.z + 200);
   zoom = 1;
+  mobile = false;
+  /** 2 = full, 1 = reduced resolution and shadow detail, 0 = no shadows (auto mode steps down when frames drop) */
+  qualityLevel = 2;
+  private perfT = 0; private perfFrames = 0; private perfTime = 0;
+  private bombRing!: THREE.Mesh;
+  private lastBuzz = 0;
   shakeAmt = 0;
   cine: { t: number; phase: number; kind: string; landedAt: number; fw: number; flotilla: FishingBoat[] } | null = null;
   respawnT = -1;
@@ -91,9 +99,10 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const mobile = window.matchMedia?.('(pointer: coarse)').matches;
+    this.mobile = !!mobile;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -120,7 +129,18 @@ export class Game {
       if (on) { this.comms.ticker(heavy ? 'Storm warning — heavy squall over the Reach' : 'Rain moving in over the bay', 'alert'); this.comms.say('control', heavy ? 'Kestrel, a storm is rolling over the Reach. Their gunners will have a hard time seeing you.' : 'Kestrel, a squall is moving in. Visibility is dropping.', 0, 'wx', 60); }
       else { this.comms.ticker('Skies clearing over the Reach', 'info'); }
     };
-    this.weather.onThunder = (delay, power) => this.audio.thunder(delay, power);
+    this.weather.onThunder = (delay, power) => { this.audio.thunder(delay, power); this.rumble(0.25 * power, 220); };
+    this.applyQuality();
+    // bomb aim marker: where a bomb dropped right now would land
+    const ringGeo = new THREE.RingGeometry(5.5, 7.5, 28).rotateX(-Math.PI / 2);
+    this.bombRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.55, depthWrite: false }));
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(1.4, 12).rotateX(-Math.PI / 2), this.bombRing.material);
+    this.bombRing.add(dot);
+    this.bombRing.layers.set(1); dot.layers.set(1);
+    this.bombRing.visible = false;
+    this.scene.add(this.bombRing);
+    // pause when the app goes to the background (phone call, home button, tab switch)
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.togglePause(); });
     this.water.mesh.layers.set(1);
     this.env.sun.layers.enable(1);
     this.env.hemi.layers.enable(1);
@@ -134,6 +154,59 @@ export class Game {
     this.buildMission();
   }
 
+  applyQuality() {
+    const q = this.settings.quality;
+    if (q === 'high') this.qualityLevel = 2;
+    else if (q === 'low') this.qualityLevel = 0;
+    const lvl = this.qualityLevel, dpr = window.devicePixelRatio;
+    this.renderer.setPixelRatio(Math.min(dpr, lvl === 2 ? (this.mobile ? 1.25 : 1.5) : lvl === 1 ? 1 : 0.85));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    const sun = this.env.sun;
+    sun.castShadow = lvl > 0;
+    const ms = lvl === 2 && !this.mobile ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); sun.shadow.map?.dispose(); (sun.shadow as any).map = null; }
+  }
+  /** auto quality: if the game runs below ~42 fps for a few seconds, drop one level (never climbs back, to avoid flicker) */
+  private watchPerf(rawDt: number) {
+    if (this.settings.quality !== 'auto' || this.state !== 'playing' || this.qualityLevel === 0) return;
+    this.perfFrames++; this.perfTime += rawDt; this.perfT += rawDt;
+    if (this.perfT < 4) return;
+    const fps = this.perfFrames / this.perfTime;
+    this.perfT = this.perfFrames = this.perfTime = 0;
+    if (fps < 42) { this.qualityLevel--; this.applyQuality(); }
+  }
+  /** controller rumble and phone vibration */
+  rumble(strength: number, ms: number) {
+    if (!this.settings.vibration || strength <= 0.02) return;
+    const pad = (() => { try { return Array.from(navigator.getGamepads?.() ?? []).find((p) => p); } catch { return null; } })();
+    const act = (pad as any)?.vibrationActuator;
+    if (act?.playEffect && this.input.gamepadActive) {
+      act.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * 0.7) }).catch(() => {});
+    } else if (this.input.touchActive && navigator.vibrate) {
+      const now = performance.now();
+      if (now - this.lastBuzz > 90) { this.lastBuzz = now; navigator.vibrate(Math.round(Math.min(ms, 30 + strength * 90))); }
+    }
+  }
+  private updateBombRing() {
+    const p = this.player, ring = this.bombRing;
+    const show = this.state === 'playing' && p.state === 'flying' && p.bombs > 0;
+    ring.visible = show;
+    if (!show) return;
+    // bomb: starts at alt-3 with vy -2, gravity 70, keeps 70% of the gunship's ground speed
+    let gy = Math.max(0, heightAt(p.x, p.z)), lx = p.x, lz = p.z;
+    for (let i = 0; i < 2; i++) {
+      const h = p.alt - 3 - gy;
+      const t = (-2 + Math.sqrt(4 + 4 * 35 * Math.max(0, h))) / 70;
+      lx = wrapCoord(p.x + p.vx * 0.7 * t); lz = wrapCoord(p.z + p.vz * 0.7 * t);
+      gy = Math.max(0, heightAt(lx, lz));
+    }
+    ring.position.set(lx, gy < 0.5 ? 4 : gy + 1.2, lz);
+    const onTarget = this.entities.some((e) => e.alive && e.team === 'enemy' && !e.air && (e.structure || e.ship || e.bombOnly) && e.hitTest(lx, lz, 4));
+    const m = ring.material as THREE.MeshBasicMaterial;
+    m.color.set(onTarget ? 0xff3030 : 0xffb040);
+    m.opacity = onTarget ? 0.75 + Math.sin(this.clock * 14) * 0.2 : 0.4;
+    ring.scale.setScalar(onTarget ? 1.15 + Math.sin(this.clock * 14) * 0.08 : 1);
+  }
   applyAudioSettings() {
     const s = this.settings;
     this.audio.musicVol = s.music; this.audio.setMusicVol(s.music);
@@ -248,6 +321,7 @@ export class Game {
     const wet = ground < 0 && !this.entities.some((e) => e.alive && (e.ship || e.kind === 'shipyard') && e.hitTest(x, z, 0));
     this.particles.explosion(x, Math.max(y, 0.5), z, 1.1, wet);
     this.audio.explosion(1.1, this.vol(x, z));
+    this.rumble(0.5 * this.vol(x, z), 140);
     this.ambient.scare(x, z, 80);
     this.shake(0.5);
     for (const e of this.entities) {
@@ -418,6 +492,7 @@ export class Game {
     switch (e.kind) {
       case 'factory': {
         this.stats.factories++;
+        this.rumble(0.9, 400);
         const left = this.factories.filter((f) => f.alive).length;
         this.comms.ticker(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED — ${left} remaining`, 'good');
         this.hud.bigMessage(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED`, 'good');
@@ -665,6 +740,13 @@ export class Game {
     for (const e of this.entities) if (!e.remove) {
       if (!live && (e.kind === 'freighter' || e.air)) continue;
       e.update(dt);
+      // hit feedback: a quick swell when something takes damage
+      if (e.hitFlash > 0 || e.obj.userData.popped) {
+        e.hitFlash = Math.max(0, e.hitFlash - dt);
+        const base = e.obj.userData.baseScale ?? (e.obj.userData.baseScale = e.obj.scale.x);
+        e.obj.scale.setScalar(base * (1 + e.hitFlash * (e.structure ? 0.35 : 0.9)));
+        e.obj.userData.popped = e.hitFlash > 0;
+      }
     }
     for (const e of this.entities) if (e.remove) e.dispose();
     this.entities = this.entities.filter((e) => !e.remove);
@@ -697,6 +779,8 @@ export class Game {
     }
 
     this.updateProjectiles(dt);
+    this.updateBombRing();
+    this.watchPerf(rawDt);
     this.projRenderer.render(this.projs);
     this.particles.update(dt);
     this.ambient.update(dt);
@@ -722,7 +806,11 @@ export class Game {
    * width, so the far side of the world shows up across the seam and crossing it is invisible.
    */
   private render() {
-    const r = this.renderer, cam = this.camera, H = WORLD_HALF, R = 2100;
+    const r = this.renderer, cam = this.camera, H = WORLD_HALF;
+    // How far from an edge the far side of the world must be drawn too. The top-down camera sees far less than
+    // the whole fog range, so most of the map needs one render pass instead of two to four.
+    const portrait = cam.aspect < 1 ? 1.45 : 1;
+    const R = (this.state === 'playing' || this.state === 'paused') && this.settings.camera !== 'chase' ? 700 + 560 * this.zoom * portrait : 2100;
     r.autoClear = false;
     r.setClearColor(this.env.clearColor);
     r.clear();

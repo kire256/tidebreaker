@@ -163,13 +163,14 @@ body.touch .kb-only { display: none; }
   #hud-top { top: 8px; bottom: auto; transform: translateX(-50%) scale(0.68); transform-origin: top center; min-width: 360px; }
   #minimap { width: 124px; height: 124px; right: 8px; top: 8px; }
   #t-pause { top: 8px; right: 142px; }
-  #status-line { font-size: 11px; bottom: 70px; }
+  #status-line { font-size: 11px; bottom: auto; top: 88px; white-space: nowrap; }
+  #missile-warn { top: 108px !important; }
   #bigmsg { font-size: 24px; top: 34%; }
   #subtitle { font-size: 13px; max-width: 86vw; bottom: 40px; padding: 5px 10px; }
   #ticker { height: 26px; font-size: 12px; }
   .tk-item { height: 26px; line-height: 26px; }
   #touch { bottom: 26px; }
-  #missile-warn { top: 80px; font-size: 14px; }
+  #missile-warn { font-size: 14px; }
   #menu { align-items: flex-start; overflow-y: auto; padding: 10px 0 40px; }
   #pause { align-items: center; }
   .menu-inner { padding: 18px 18px; }
@@ -190,3 +191,15 @@ body.touch .kb-only { display: none; }
 }
 
 #menu .opts { grid-template-columns: 1fr; max-width: 320px; margin-left: auto; margin-right: auto; }
+
+/* notches and rounded corners: keep HUD and touch buttons inside the safe area */
+@supports (padding: env(safe-area-inset-left)) {
+  #hud-left { margin-left: env(safe-area-inset-left); }
+  #minimap { margin-right: env(safe-area-inset-right); }
+  #t-bomb, #t-flare, #t-turbo, #t-pause { margin-right: env(safe-area-inset-right); }
+  #ticker { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}
+#skip-hint span { display: none; }
+#skip-hint .kb-only { display: inline; }
+body.touch #skip-hint .kb-only { display: none; }
+body.touch #skip-hint .touch-only { display: inline; }

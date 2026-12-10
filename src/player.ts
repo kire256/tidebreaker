@@ -57,6 +57,7 @@ export class Player {
     this.turboT = this.TURBO_DUR;
     this.turboCd = this.TURBO_DUR + this.TURBO_CD; // counts down through the boost and the recharge
     this.g.audio.turbo();
+    this.g.rumble(0.4, 260);
     this.g.shake(0.25);
   }
   /** 0..1, 1 = ready */
@@ -276,6 +277,7 @@ export class Player {
     this.g.audio.hitPlayer();
     this.g.hud.hurt();
     this.g.shake(0.4);
+    this.g.rumble(0.35 + amount / 40, 120);
     this.g.particles.sparks(this.x, this.alt, this.z, 4);
     if (this.hp < 35) this.g.comms.say('pilot', ['I am hit bad, need to get back to the boat!', 'Taking heavy damage!', 'Hull breach, losing hydraulics!'], 1, 'lowhp', 20);
     if (this.hp <= 0) this.crash();
@@ -283,6 +285,7 @@ export class Player {
 
   crash() {
     this.hp = 0;
+    this.g.rumble(1, 450);
     this.state = 'crashing';
     this.crashT = 0;
     this.g.comms.say('pilot', ['Mayday, mayday! Kestrel is going down!', 'I am going in! Mayday!'], 2);

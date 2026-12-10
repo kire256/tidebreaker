@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Tidebreaker — Raid on the Cinder Reach</title>
@@ -45,7 +45,7 @@
     <div id="t-pause">II</div>
   </div>
   <div id="bars"><div class="top"></div><div class="bottom"></div></div>
-  <div id="skip-hint">Press SPACE to skip briefing</div>
+  <div id="skip-hint"><span class="kb-only">Press SPACE to skip briefing</span><span class="touch-only">Tap to skip briefing</span></div>
 
   <div id="menu" class="show">
     <div class="menu-inner">
@@ -78,6 +78,10 @@
       <label class="slider">Voice <input type="range" id="opt-voicevol" min="0" max="1" step="0.05" /><span class="val" id="val-voicevol"></span></label>
       <label class="slider">Sound effects <input type="range" id="opt-sfx" min="0" max="1" step="0.05" /><span class="val" id="val-sfx"></span></label>
       <label class="check">Screen shake <input type="checkbox" id="opt-shake" /></label>
+      <label class="check">Vibration <input type="checkbox" id="opt-vibe" /></label>
+      <label class="select">Graphics
+        <select id="opt-quality"><option value="auto">Auto (adjusts to your device)</option><option value="high">High</option><option value="low">Low (faster, no shadows)</option></select>
+      </label>
       <label class="ctrl-opt select">Keyboard controls
         <select id="opt-ctrl"><option value="classic">Classic (rotate + thrust)</option><option value="direct">Direct (move where you point)</option></select>
       </label>

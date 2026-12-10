@@ -14,6 +14,8 @@ function syncMenu() {
   ($('opt-voicevol') as HTMLInputElement).value = String(game.settings.voice);
   ($('opt-sfx') as HTMLInputElement).value = String(game.settings.sfx);
   ($('opt-shake') as HTMLInputElement).checked = game.settings.shake;
+  ($('opt-vibe') as HTMLInputElement).checked = game.settings.vibration;
+  ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
@@ -27,7 +29,7 @@ const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => vo
   $(id).addEventListener('input', (e) => {
     game.settings[key] = Number((e.target as HTMLInputElement).value);
     game.settings.voices = true;
-    game.audio.init();
+    game.audio.init(); game.audio.ctx?.resume();
     game.applyAudioSettings(); game.saveSettings(); syncMenu();
     const now = performance.now();
     if (preview && now - lastPreview > 350) { lastPreview = now; preview(); }
@@ -36,13 +38,15 @@ const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => vo
 onSlider('opt-music', 'music');
 onSlider('opt-voicevol', 'voice', () => { if (game.settings.voice > 0.001) game.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 3, 'preview', 4); });
 onSlider('opt-sfx', 'sfx', () => game.audio.gun(1));
+$('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
+$('opt-quality').addEventListener('change', (e) => { game.settings.quality = (e.target as HTMLSelectElement).value as any; if (game.settings.quality === 'auto') game.qualityLevel = 2; game.applyQuality(); game.saveSettings(); });
 $('opt-shake').addEventListener('change', (e) => { game.settings.shake = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 
 // options overlay, opened from the main menu or the pause menu
 const options = $('options');
 let optionsFrom: HTMLElement | null = null;
 function openOptions(from: HTMLElement) { optionsFrom = from; syncMenu(); from.classList.remove('show'); options.classList.add('show'); nav.reset(); }
-function closeOptions() { options.classList.remove('show'); optionsFrom?.classList.add('show'); optionsFrom = null; nav.reset(); }
+function closeOptions() { if (game.state === 'paused') game.audio.ctx?.suspend(); options.classList.remove('show'); optionsFrom?.classList.add('show'); optionsFrom = null; nav.reset(); }
 $('btn-options').addEventListener('click', () => openOptions(menu));
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 $('btn-options-back').addEventListener('click', closeOptions);
