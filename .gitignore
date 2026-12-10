@@ -2,3 +2,7 @@ node_modules
 dist
 dist-single
 voice/clips/
+.env
+.env.*
+*.local
+.DS_Store

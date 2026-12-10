@@ -11,7 +11,24 @@ drydock that sails for your carrier, and bombers that eventually raid it.
     npm run build          # dist/ (multi-file)
     npm run build:single   # dist-single/index.html (one self-contained file, open directly)
 
-Standalone desktop: wrap `dist/` with Electron or Tauri (not set up yet).
+Standalone desktop: wrap `dist/` with Electron or Tauri (not set up yet). Android: see the Play Store plan (Capacitor recommended).
+
+## Controls
+- **Keyboard:** WASD / arrows move · Space or J fire · B, K, X or Shift bomb · F or L flares · E or Q turbo · C camera · P/Esc pause · M mute
+- **Gamepad:** left stick flies, right stick aims · A/RT/RB fire · B bomb · LB/LT flares · X or L3 turbo · Y camera · Start pause · menus with d-pad, A, B
+- **Touch:** left half flies, right half aims and auto-fires · TURBO / FLARE / BOMB buttons under the minimap
+
+## Features
+Toroidal (wrap-around) 5400-unit map rendered seamlessly across the edges · carrier steaming north up a clear lane ·
+terrain-following flight · flares and shootable missiles · turbo · bomb aim marker · random rain and storms ·
+shader water with surf and rain ripples · adaptive music · ElevenLabs radio voices with browser-speech fallback ·
+options screen (volumes, shake, vibration, graphics auto/high/low) · controller rumble and phone vibration.
+
+## Voice lines
+`node tools/lines.mjs` collects every spoken line into `voice/lines.json`. `npm run voices` generates any missing
+clips with ElevenLabs into `voice/clips/<id>.mp3` (git-ignored) and bundles them into `src/voice-clips.ts`.
+To use studio recordings, drop files named `<id>.mp3` into `voice/clips/` and run `npm run voices`; existing
+files are kept. The API key comes from `ELEVENLABS_API_KEY` or a proxy-injected header. Never commit it.
 
 ## Code map
 - `src/world.ts` islands, terrain, water, day/night, ship pathfinding (A*)
