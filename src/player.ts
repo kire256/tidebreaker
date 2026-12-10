@@ -44,12 +44,21 @@ export class Player {
   get targetable() { return (this.state === 'flying' || this.state === 'auto') && this.invuln <= 0 && this.g.state === 'playing'; }
   get onDeck() { return Math.abs(wrapDelta(CARRIER_POS.x, this.x)) < 28 && Math.abs(wrapDelta(CARRIER_POS.z, this.z)) < 98; }
 
+  /** height of the carrier's island superstructure (and its mast) at a world point; 0 elsewhere */
+  carrierObstacle(x: number, z: number) {
+    // carrier faces PI, so its local frame is the world frame mirrored
+    const lx = -wrapDelta(CARRIER_POS.x, x), lz = -wrapDelta(CARRIER_POS.z, z);
+    if (lx < 17 || lx > 33 || lz < -40 || lz > 0) return 0;
+    if (lx > 19 && lx < 31 && lz > -30 && lz < -18) return 46; // mast and radar
+    return 33;
+  }
   /** highest ground under and just ahead of the gunship */
   terrainClearance() {
-    let h = heightAt(this.x, this.z);
+    let h = Math.max(heightAt(this.x, this.z), this.carrierObstacle(this.x, this.z));
     const look = [0.25, 0.5, 0.8];
-    for (const t of look) h = Math.max(h, heightAt(wrapCoord(this.x + this.vx * t), wrapCoord(this.z + this.vz * t)));
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; h = Math.max(h, heightAt(wrapCoord(this.x + Math.sin(a) * 7), wrapCoord(this.z + Math.cos(a) * 7))); }
+    const at = (x: number, z: number) => Math.max(heightAt(x, z), this.carrierObstacle(x, z));
+    for (const t of look) h = Math.max(h, at(wrapCoord(this.x + this.vx * t), wrapCoord(this.z + this.vz * t)));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; h = Math.max(h, at(wrapCoord(this.x + Math.sin(a) * 9), wrapCoord(this.z + Math.cos(a) * 9))); }
     return h;
   }
 
@@ -203,6 +212,9 @@ export class Player {
       // hold height until over the pad so the rotor never cuts through deck gear
       const over = clamp(1 - (d - 4) / 20, 0, 1);
       this.alt = Math.max(DECK_Y + 3, this.alt - dt * 18 * over);
+      // never sink into the island tower while gliding past it
+      const ob = Math.max(this.carrierObstacle(this.x, this.z), this.carrierObstacle(this.x + this.vx * 0.5, this.z + this.vz * 0.5));
+      if (ob > 0) this.alt = Math.max(this.alt, lerp(this.alt, ob + 12, Math.min(1, dt * 6)));
       if (inp && Math.abs(thrust) > 0.2) this.state = 'flying';
       if (this.alt <= DECK_Y + 3.01) {
         this.state = 'landed';
