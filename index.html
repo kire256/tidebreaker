@@ -48,26 +48,48 @@
   <div id="skip-hint"><span class="kb-only">Press SPACE to skip briefing</span><span class="touch-only">Tap to skip briefing</span></div>
 
   <div id="menu" class="show">
-    <div class="menu-inner">
+    <div class="menu-inner title-screen">
       <h1>TIDEBREAKER</h1>
       <h2>RAID ON THE CINDER REACH</h2>
-      <p class="story">The Cinder Combine has seized the islands of the Reach. Six foundries pour steel into the <b>Leviathan</b>, a dreadnought taking shape in the Anvil drydock. When it sails, it will come for the carrier <b>Meridian</b>, the last thing standing between the Combine and the open sea.<br><br>You are <b>Kestrel</b>, the Meridian's only gunship pilot. Burn the foundries. Sink the convoys. Keep the Meridian afloat.</p>
-      <div id="ops" class="ops"></div>
-      <div id="op-tag" class="op-tag"></div>
-      <div class="opts">
-        <label>Difficulty
-          <select id="opt-diff"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="ace">Ace</option></select>
-        </label>
-      </div>
-      <div class="menu-btns"><button id="btn-start">LAUNCH</button><button id="btn-options" class="ghost">OPTIONS</button><button id="btn-ach" class="ghost">ACHIEVEMENTS</button></div>
-      <div class="howto">
-        <div class="touch-only"><b>Touch:</b> drag on the left half to fly, drag on the right half to aim (fires automatically), tap BOMB to drop a bomb FLARE to decoy missiles and TURBO for a speed boost. Landscape works best.</div>
-        <div><b>Gamepad:</b> left stick flies, right stick aims · A / RT fire · B bomb · LB or LT flares · X or left stick click turbo · Start pause</div>
-        <div class="kb-only"><b>Move</b> W A S D / arrows · <b>Gun</b> Space or J · <b>Bomb</b> B, K, X or Shift · <b>Flares</b> F or L · <b>Turbo</b> E or Q</div>
-        <div class="kb-only"><b>Land</b> slow down over the Meridian's deck to rearm and repair · <b>Camera</b> C · <b>Zoom</b> mouse wheel · <b>Pause</b> P/Esc · <b>Mute</b> M · gamepad supported</div>
-        <div class="tip">Land by slowing down over the Meridian's deck to rearm and repair. Factories only fall to bombs. Dodge missiles with flares or shoot them down. Sinking convoys and bombing the drydock slows the Leviathan. The airbase and radar are optional targets that make the bay safer.</div>
+      <div class="menu-stack">
+        <button id="btn-play">PLAY</button>
+        <button id="btn-howto" class="ghost">HOW TO PLAY</button>
+        <button id="btn-options" class="ghost">OPTIONS</button>
+        <button id="btn-ach" class="ghost">ACHIEVEMENTS</button>
       </div>
       <div class="best" id="best"></div>
+    </div>
+  </div>
+
+  <div id="play">
+    <div class="menu-inner">
+      <h2>CHOOSE YOUR OPERATION</h2>
+      <div id="ops" class="ops"></div>
+      <div id="op-tag" class="op-tag"></div>
+      <div class="seg-label">DIFFICULTY</div>
+      <div class="seg" id="diff-seg"><button data-diff="recruit">RECRUIT</button><button data-diff="veteran">VETERAN</button><button data-diff="ace">ACE</button></div>
+      <div class="diff-tag" id="diff-tag"></div>
+      <div class="menu-btns"><button id="btn-start">LAUNCH</button><button id="btn-play-back" class="ghost">BACK</button></div>
+    </div>
+  </div>
+
+  <div id="howto">
+    <div class="menu-inner">
+      <h2>HOW TO PLAY</h2>
+      <p class="story">The Cinder Combine holds the islands of the Reach, and its foundries are building the <b>Leviathan</b>, a dreadnought that will come for your carrier, the <b>Meridian</b>. You are <b>Kestrel</b>, the Meridian's gunship pilot. Bomb every foundry before the Leviathan sinks the Meridian.</p>
+      <ul class="tips">
+        <li>Foundries only fall to bombs. Your gun handles everything else.</li>
+        <li>Slow down over the Meridian's deck to land, rearm and repair.</li>
+        <li>Sinking convoys and bombing the drydock slows the Leviathan.</li>
+        <li>Dodge missiles with flares, or shoot them down.</li>
+        <li>The airbase and radar are optional targets that make the bay safer.</li>
+      </ul>
+      <div class="controls">
+        <div class="touch-only"><b>Touch</b><span>Drag the left half to fly and the right half to aim (it fires automatically). Tap BOMB, FLARE and TURBO. Landscape works best.</span></div>
+        <div><b>Gamepad</b><span>Left stick flies, right stick aims · A or RT fire · B bomb · LB or LT flares · X or L3 turbo · Start pause</span></div>
+        <div class="kb-only"><b>Keyboard</b><span>W A S D or arrows fly · Space or J fire · B, K, X or Shift bomb · F or L flares · E or Q turbo · C camera · mouse wheel zoom · P or Esc pause · M mute</span></div>
+      </div>
+      <div class="menu-btns"><button id="btn-howto-back">BACK</button></div>
     </div>
   </div>
 

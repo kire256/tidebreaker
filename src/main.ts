@@ -12,7 +12,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const menu = $('menu');
 
 function syncMenu() {
-  ($('opt-diff') as HTMLSelectElement).value = game.settings.difficulty;
   ($('opt-ctrl') as HTMLSelectElement).value = game.settings.controls;
   ($('opt-music') as HTMLInputElement).value = String(game.settings.music);
   ($('opt-voicevol') as HTMLInputElement).value = String(game.settings.voice);
@@ -22,10 +21,32 @@ function syncMenu() {
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
+  renderDiff();
   $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
 }
+// difficulty: segmented buttons on the operation screen
+const DIFF_TAGS: Record<string, string> = {
+  recruit: 'Four gunships, gentler enemy fire and slower production.',
+  veteran: 'Three gunships. The intended challenge.',
+  ace: 'Three gunships, sharper enemy fire, more fighters and faster production.',
+};
+const diffBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('#diff-seg button'));
+function renderDiff() {
+  for (const b of diffBtns) b.classList.toggle('sel', b.dataset.diff === game.settings.difficulty);
+  $('diff-tag').textContent = DIFF_TAGS[game.settings.difficulty] ?? '';
+}
+for (const b of diffBtns) b.addEventListener('click', () => { game.settings.difficulty = b.dataset.diff!; game.saveSettings(); renderDiff(); });
+
+// title screen -> submenus
+const playEl = $('play'), howtoEl = $('howto');
+function go(from: HTMLElement, to: HTMLElement) { syncMenu(); from.classList.remove('show'); to.classList.add('show'); nav.reset(); }
+$('btn-play').addEventListener('click', () => go(menu, playEl));
+$('btn-play-back').addEventListener('click', () => go(playEl, menu));
+$('btn-howto').addEventListener('click', () => go(menu, howtoEl));
+$('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));
+
 const opBtns = OPERATIONS.map((op) => {
   const b = document.createElement('button');
   b.addEventListener('click', () => {
@@ -47,7 +68,6 @@ function renderOps() {
 }
 syncMenu();
 
-$('opt-diff').addEventListener('change', (e) => { game.settings.difficulty = (e.target as HTMLSelectElement).value; game.saveSettings(); });
 $('opt-ctrl').addEventListener('change', (e) => { game.settings.controls = (e.target as HTMLSelectElement).value as any; game.saveSettings(); });
 const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => void) => {
   let lastPreview = 0;
@@ -96,6 +116,7 @@ $('btn-options-back').addEventListener('click', closeOptions);
 
 $('btn-start').addEventListener('click', () => {
   menu.classList.remove('show');
+  playEl.classList.remove('show');
   game.buildMission();
   game.startIntro();
 });
@@ -111,7 +132,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 // Up/down moves the highlight, left/right nudges sliders and dropdowns, A activates, B goes back.
 const nav = (() => {
   let idx = 0, cur: HTMLElement | null = null, prev: Record<number, boolean> = {}, repeatT = 0, lastDir = '';
-  const overlays = ['achievements', 'options', 'pause', 'debrief', 'menu'];
+  const overlays = ['achievements', 'options', 'pause', 'debrief', 'play', 'howto', 'menu'];
   const visible = () => overlays.map((id) => $(id)).find((el) => el.classList.contains('show')) ?? null;
   const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
     .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
@@ -142,6 +163,8 @@ const nav = (() => {
     } else if (dir === 'b') {
       if (root.id === 'options') closeOptions();
       else if (root.id === 'achievements') closeAch();
+      else if (root.id === 'play') go(playEl, menu);
+      else if (root.id === 'howto') go(howtoEl, menu);
       else if (root.id === 'pause' && game.state === 'paused') game.togglePause();
     }
   }
@@ -165,15 +188,16 @@ const nav = (() => {
     if (keys.hit('ArrowUp')) dir = 'up', repeatT = 0, lastDir = '';
     if (keys.hit('ArrowDown')) dir = 'down', repeatT = 0, lastDir = '';
     const usingPad = !!p && (a || b || start || dir !== '');
-    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => root.id === 'menu' ? e.id === 'btn-start' : e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-start').click(); return; }
+    if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => root.id === 'menu' ? e.id === 'btn-play' : root.id === 'play' ? e.id === 'btn-start' : e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-play').click(); else if (start && root.id === 'play') $('btn-start').click(); return; }
     if (dir) {
       repeatT -= dt;
       if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }
     } else { lastDir = ''; repeatT = 0; }
     if (a && cur) act('a', root);
-    if (b || ((root.id === 'options' || root.id === 'achievements') && keys.hit('Escape'))) act('b', root);
+    if (b || ((root.id === 'options' || root.id === 'achievements' || root.id === 'play' || root.id === 'howto') && keys.hit('Escape'))) act('b', root);
     // Start launches from the main menu and leaves the debrief (in game it is the pause key)
-    if (start && root.id === 'menu') $('btn-start').click();
+    if (start && root.id === 'menu') $('btn-play').click();
+    else if (start && root.id === 'play') $('btn-start').click();
     else if (start && root.id === 'debrief') game.backToMenu();
   }
   return { poll, reset: () => { clear(); cur = null; idx = 0; } };
@@ -196,6 +220,8 @@ if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
     if (options.classList.contains('show')) closeOptions();
     else if (achEl.classList.contains('show')) closeAch();
+    else if (playEl.classList.contains('show')) go(playEl, menu);
+    else if (howtoEl.classList.contains('show')) go(howtoEl, menu);
     else if (game.state === 'playing') game.togglePause();
     else if (game.state === 'paused') game.togglePause();
     else if (game.state === 'intro') game.startPlaying();
