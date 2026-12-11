@@ -1,8 +1,7 @@
-// Synthesized sound effects, the recorded (Mozart AI) soundtrack director, and the original synth soundtrack used as a fallback.
+// Fully synthesized audio: sound effects + an adaptive, procedurally sequenced soundtrack.
 // All music below is original, composed in code.
 
 import { clamp } from './util';
-import { RecordedMusic } from './recorded-music';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -22,7 +21,7 @@ export class Audio {
   musicVol = 0.55;
   sfxVol = 0.8;
   muted = false;
-  music: MusicDirector | null = null;
+  music: Music | null = null;
   duck = 1;
 
   init() {
@@ -43,7 +42,7 @@ export class Audio {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.music = new MusicDirector(this);
+    this.music = new Music(this);
   }
 
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -550,33 +549,3 @@ class Music {
 }
 
 export function distVol(d: number, range = 900) { return clamp(1 - d / range, 0, 1) ** 1.5; }
-
-/** Plays the recorded soundtrack once it is decoded, and the synth soundtrack until then (or if decoding fails). */
-class MusicDirector {
-  theme: Theme = 'none';
-  intensity = 0;
-  private synth: Music;
-  private rec: RecordedMusic;
-  private usingRec = false;
-  constructor(a: Audio) {
-    this.synth = new Music(a);
-    this.rec = new RecordedMusic(a);
-    this.rec.load().then(() => {
-      if (!this.rec.ready) return;
-      this.usingRec = true;
-      this.synth.play('none');
-      this.rec.intensity = this.intensity;
-      this.rec.play(this.theme);
-    });
-  }
-  play(theme: Theme) {
-    if (theme === this.theme) return;
-    this.theme = theme;
-    if (this.usingRec) this.rec.play(theme); else this.synth.play(theme);
-  }
-  tick() {
-    this.synth.intensity = this.intensity;
-    this.rec.intensity = this.intensity;
-    if (this.usingRec) this.rec.tick(); else this.synth.tick();
-  }
-}
