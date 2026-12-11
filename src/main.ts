@@ -42,7 +42,11 @@ for (const b of diffBtns) b.addEventListener('click', () => { game.settings.diff
 // title screen -> submenus
 const playEl = $('play'), howtoEl = $('howto');
 function go(from: HTMLElement, to: HTMLElement) { syncMenu(); from.classList.remove('show'); to.classList.add('show'); nav.reset(); }
-$('btn-play').addEventListener('click', () => go(menu, playEl));
+$('btn-play').addEventListener('click', () => {
+  // first menu press unlocks audio: the main theme plays while choosing an operation
+  game.audio.init(); game.audio.ctx?.resume(); game.audio.setMusicVol(game.settings.music); game.audio.music?.play('menu');
+  go(menu, playEl);
+});
 $('btn-play-back').addEventListener('click', () => go(playEl, menu));
 $('btn-howto').addEventListener('click', () => go(menu, howtoEl));
 $('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));

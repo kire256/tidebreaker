@@ -59,7 +59,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; fon
 #subtitle.show { opacity: 1; }
 body.cinematic #subtitle { bottom: 13vh; font-size: 18px; background: rgba(0,0,0,0.5); }
 
-#ticker { position: fixed; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(180deg, rgba(10,24,38,0.92), rgba(4,12,20,0.96)); border-top: 1px solid rgba(160,210,240,0.3); display: flex; align-items: center; z-index: 4; font-size: 14px; }
+#ticker { position: fixed; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(180deg, rgba(10,24,38,0.92), rgba(4,12,20,0.96)); border-top: 1px solid rgba(160,210,240,0.3); display: flex; align-items: center; z-index: 11; font-size: 14px; }
 #ticker-label { flex: none; padding: 0 14px; height: 100%; display: flex; align-items: center; background: #d2452b; color: #fff; font-weight: 800; letter-spacing: 0.12em; font-size: 12px; }
 #ticker-window { position: relative; flex: 1; height: 100%; overflow: hidden; }
 #ticker-strip { position: absolute; inset: 0; }
@@ -274,3 +274,5 @@ body.touch .controls > div.touch-only { display: grid; }
 body.touch .controls > div.kb-only { display: none; }
 @media (max-width: 520px) { .controls > div { grid-template-columns: 1fr; gap: 2px; } }
 .title-screen h1 { font-size: clamp(36px, 6vw, 54px); white-space: nowrap; padding-left: 0.18em; }
+#menu, #play, #howto, #options, #achievements, #debrief { bottom: 34px; }
+@media (max-width: 900px), (max-height: 520px) { #menu, #play, #howto, #options, #achievements, #debrief { bottom: 26px; } }
