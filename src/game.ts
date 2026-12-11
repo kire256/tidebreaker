@@ -15,7 +15,7 @@ import {
 } from './entities';
 import { setNightLevel, makeFishingBoat } from './models';
 import {
-  ISLANDS, buildTerrain, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
+  ISLANDS, buildTerrain, addFootprint, clearDynamicFootprints, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
 } from './world';
 import { angleTo, clamp, dist, lerp, rand, pick, fmtTime, store } from './util';
 
@@ -233,6 +233,12 @@ export class Game {
     }
     const gull = ISLANDS.find((i) => i.airfield)!;
     this.scene.add(makeAirstrip(gull));
+    // keep random placements off the runway and the hangar (runway: 260 long, centred at +30,-10, turned 0.15 rad)
+    const rx = gull.x + 30, rz = gull.z - 10, ux = Math.sin(0.15) * 130, uz = Math.cos(0.15) * 130;
+    addFootprint(rx - ux, rz - uz, 20, { bx: rx + ux, bz: rz + uz });
+    addFootprint(gull.x - 40, gull.z + 60, 26);
+    // docks
+    for (const isl of ISLANDS) if (isl.port) addFootprint(isl.port.x, isl.port.y, 14);
   }
 
   buildMission() {
@@ -244,6 +250,7 @@ export class Game {
     this.particles.clear();
     if (this.player) this.player.obj.removeFromParent();
     if (!this.staticBuilt) this.buildStatic();
+    clearDynamicFootprints();
 
     this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
     this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);

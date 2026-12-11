@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Game } from './game';
 import * as M from './models';
-import { ISLANDS, heightAt, findLandSpot, Island } from './world';
+import { ISLANDS, heightAt, findLandSpot, Island, addFootprint, footprintFree } from './world';
 import { rand, dist, angleTo, turnToward, pick } from './util';
 
 /** merge all meshes of a group into one mesh per material (cheap static scenery) */
@@ -50,7 +50,7 @@ export class Ambient {
         const x = isl.x + Math.cos(a) * r, z = isl.z + Math.sin(a) * r;
         const h = heightAt(x, z);
         if (h < 1.2) continue;
-        if (this.nearStructures(x, z)) continue;
+        if (this.nearStructures(x, z) || !footprintFree(x, z, 5)) continue;
         let t: THREE.Object3D;
         if (h < 5) t = M.makePalm();
         else if (h < 30) t = Math.random() < 0.6 ? M.makePine() : M.makePalm();
@@ -87,8 +87,9 @@ export class Ambient {
         dock.rotation.y = Math.atan2(dx, dz);
         dock.position.set(isl.port.x + Math.sin(dock.rotation.y) * 6, 1.5, isl.port.y + Math.cos(dock.rotation.y) * 6);
         g.scene.add(dock);
-        const cs = findLandSpot(isl.port.x + dx * 0.15, isl.port.y + dz * 0.15, 0, 50, 1, 10);
+        const cs = findLandSpot(isl.port.x + dx * 0.15, isl.port.y + dz * 0.15, 0, 50, 1, 10, 40, 6);
         if (cs) {
+          addFootprint(cs.x, cs.y, 5);
           const c = M.makeCrane();
           c.position.set(cs.x, heightAt(cs.x, cs.y), cs.y);
           c.userData.speed = rand(0.15, 0.35) * (Math.random() < 0.5 ? 1 : -1);
@@ -194,11 +195,11 @@ export class Ambient {
 }
 
 export function villageSites(isl: Island, count: number): THREE.Vector2[] {
-  const center = findLandSpot(isl.x, isl.z, isl.r * 0.3, isl.r * 0.7, 1.8, 12, 60) ?? new THREE.Vector2(isl.x, isl.z);
+  const center = findLandSpot(isl.x, isl.z, isl.r * 0.3, isl.r * 0.7, 1.8, 12, 60, 20) ?? findLandSpot(isl.x, isl.z, 0, isl.r * 0.8, 1.6, 14, 60, 8) ?? new THREE.Vector2(isl.x, isl.z);
   const out: THREE.Vector2[] = [];
   for (let i = 0; i < count * 4 && out.length < count; i++) {
-    const s = findLandSpot(center.x, center.y, 0, 55, 1.6, 16, 6);
-    if (s && out.every((o) => o.distanceTo(s) > 14)) out.push(s);
+    const s = findLandSpot(center.x, center.y, 0, 55, 1.6, 16, 6, 8);
+    if (s && out.every((o) => o.distanceTo(s) > 14)) { out.push(s); addFootprint(s.x, s.y, 6); }
   }
   return out;
 }

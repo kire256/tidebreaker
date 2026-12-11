@@ -90,13 +90,40 @@ export function islandAt(x: number, z: number): Island | null {
 }
 
 /** find a dry, reasonably flat spot near (x,z) */
-export function findLandSpot(cx: number, cz: number, rMin: number, rMax: number, minH = 1.8, maxH = 20, tries = 40): THREE.Vector2 | null {
+// ---------------------------------------------------------------------------
+// Structure footprints: buildings register a circle (or a capsule for the runway) so that
+// randomly placed structures never overlap. `dynamic` ones (defences) are cleared per mission.
+interface Footprint { x: number; z: number; r: number; bx?: number; bz?: number; dynamic?: boolean }
+const FOOTPRINTS: Footprint[] = [];
+export function addFootprint(x: number, z: number, r: number, opts: { bx?: number; bz?: number; dynamic?: boolean } = {}) {
+  FOOTPRINTS.push({ x, z, r, ...opts });
+}
+export function clearDynamicFootprints() {
+  for (let i = FOOTPRINTS.length - 1; i >= 0; i--) if (FOOTPRINTS[i].dynamic) FOOTPRINTS.splice(i, 1);
+}
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
+  const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+export function footprintFree(x: number, z: number, r: number) {
+  for (const f of FOOTPRINTS) {
+    const d = f.bx === undefined ? Math.hypot(x - f.x, z - f.z) : segDist(x, z, f.x, f.z, f.bx, f.bz!);
+    if (d < f.r + r) return false;
+  }
+  return true;
+}
+export function allFootprints() { return FOOTPRINTS; }
+
+/** a random flat land spot; with `clear` > 0 it also keeps that radius free of registered structures */
+export function findLandSpot(cx: number, cz: number, rMin: number, rMax: number, minH = 1.8, maxH = 20, tries = 40, clear = 0): THREE.Vector2 | null {
   for (let i = 0; i < tries; i++) {
     const a = Math.random() * Math.PI * 2;
     const r = lerp(rMin, rMax, Math.random());
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     const h = heightAt(x, z);
     if (h < minH || h > maxH) continue;
+    if (clear > 0 && !footprintFree(x, z, clear)) continue;
     const slope = Math.abs(heightAt(x + 6, z) - h) + Math.abs(heightAt(x, z + 6) - h);
     if (slope > 4) continue;
     return new THREE.Vector2(x, z);

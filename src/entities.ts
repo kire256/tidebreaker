@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
-import { heightAt, findLandSpot, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord, wrapDelta, LANE_X, CARRIER_START_Z, CARRIER_SPEED } from './world';
+import { heightAt, findLandSpot, addFootprint, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord, wrapDelta, LANE_X, CARRIER_START_Z, CARRIER_SPEED } from './world';
 import { angleTo, clamp, dist, rand, turnToward, wrapAngle, lerp, pick } from './util';
 
 export type Side = 'enemy' | 'friend' | 'civil';
@@ -177,7 +177,12 @@ export class Factory extends Entity {
     this.radius = 22;
     this.score = 2500;
     const cache = island as any;
-    cache._factorySpot ??= findLandSpot(island.x, island.z, 0, island.r * 0.35, 2, 24, 120) ?? new THREE.Vector2(island.x, island.z);
+    if (!cache._factorySpot) {
+      cache._factorySpot = findLandSpot(island.x, island.z, 0, island.r * 0.35, 2, 24, 160, 34)
+        ?? findLandSpot(island.x, island.z, 0, island.r * 0.6, 1.5, 26, 200, 30)
+        ?? new THREE.Vector2(island.x, island.z);
+      addFootprint(cache._factorySpot.x, cache._factorySpot.y, 34);
+    }
     const spot: THREE.Vector2 = cache._factorySpot;
     this.place(spot.x, spot.y);
     this.y -= 1.5;
@@ -790,7 +795,12 @@ export class RadarStation extends Entity {
     this.hp = this.maxHp = 45;
     this.radius = 10; this.score = 1500;
     this.obj = M.makeRadar();
-    const s = findLandSpot(island.x, island.z, 0, island.r * 0.4, 3, 30) ?? new THREE.Vector2(island.x, island.z);
+    const cache = island as any;
+    if (!cache._radarSpot) {
+      cache._radarSpot = findLandSpot(island.x, island.z, 0, island.r * 0.4, 3, 30, 80, 14) ?? new THREE.Vector2(island.x, island.z);
+      addFootprint(cache._radarSpot.x, cache._radarSpot.y, 14);
+    }
+    const s: THREE.Vector2 = cache._radarSpot;
     this.place(s.x, s.y);
   }
   update(dt: number) {

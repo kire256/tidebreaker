@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import { Factory, Freighter, AAGun, SAMSite, Tank, PatrolBoat, Jet, Bomber, Battleship, Entity } from './entities';
-import { findLandSpot } from './world';
+import { findLandSpot, addFootprint } from './world';
 import { pick, rand, clamp } from './util';
 
 export class BaySim {
@@ -119,13 +119,13 @@ export class BaySim {
     let e: Entity | null = null;
     const r = Math.random();
     if (f.level >= 3 && counts.sam < f.level - 2 && (preferSam || r < 0.4)) {
-      const s = findLandSpot(f.x, f.z, 50, 130); if (s) e = new SAMSite(g, s.x, s.y, f);
+      const s = findLandSpot(f.x, f.z, 50, 130, 1.8, 20, 40, 10); if (s) { addFootprint(s.x, s.y, 8, { dynamic: true }); e = new SAMSite(g, s.x, s.y, f); }
     } else if (counts.boat < Math.ceil(f.level / 2) && r < 0.55) {
       e = new PatrolBoat(g, f.island, f);
     } else if (counts.tank < f.level && r < 0.75) {
       e = new Tank(g, f.x, f.z, f);
     } else {
-      const s = findLandSpot(f.x, f.z, 35, 140); if (s) e = new AAGun(g, s.x, s.y, f);
+      const s = findLandSpot(f.x, f.z, 35, 140, 1.8, 20, 40, 7); if (s) { addFootprint(s.x, s.y, 5, { dynamic: true }); e = new AAGun(g, s.x, s.y, f); }
     }
     if (!e) return;
     f.defenses.push(e);
