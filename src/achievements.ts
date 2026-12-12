@@ -24,6 +24,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'smoke_mirrors', name: 'Smoke and Mirrors', desc: 'Decoy a missile with flares.', icon: '✺' },
   { id: 'bomber_bane', name: 'Bomber Bane', desc: 'Shoot down a heavy bomber.', icon: '✈' },
   { id: 'sky_sweeper', name: 'Sky Sweeper', desc: 'Shoot down 25 aircraft in total.', icon: '☄' },
+  { id: 'safe_passage', name: 'Safe Passage', desc: 'Rescue every civilian from the compounds in one mission.', icon: '⛑' },
   { id: 'grounded', name: 'Grounded', desc: 'Destroy Gullrest Airbase.', icon: '⊘' },
   { id: 'lights_out', name: 'Lights Out', desc: 'Destroy Tern Rock Radar.', icon: '◎' },
   { id: 'storm_rider', name: 'Storm Rider', desc: 'Destroy a foundry in the rain.', icon: '☂' },

@@ -2,7 +2,7 @@
 // deliveries upgrade foundries and finance new defenses; the drydock assembles the dreadnought.
 import * as THREE from 'three';
 import type { Game } from './game';
-import { Factory, Freighter, AAGun, SAMSite, Tank, PatrolBoat, Jet, Bomber, Battleship, Entity } from './entities';
+import { Factory, Freighter, AAGun, SAMSite, Tank, PatrolBoat, Jet, Bomber, Battleship, Entity, applyMark } from './entities';
 import { findLandSpot, addFootprint } from './world';
 import { pick, rand, clamp } from './util';
 
@@ -38,6 +38,10 @@ export class BaySim {
       // surplus stock is invested in expansion
       if (f.stock > 70) { const inv = dt * 1.2; f.stock -= inv; f.upgrade += inv; }
       if (f.upgrade >= 55 * f.level && f.level < 4) this.levelUp(f);
+      // vehicle research: standing foundries field better kit over time
+      f.research += dt * (0.5 + f.level * 0.25) * d.prod;
+      const mk = f.research >= 260 ? 3 : f.research >= 110 ? 2 : 1;
+      if (mk > f.mark) this.markUp(f, mk);
     }
     // drydock
     if (this.building) {
@@ -80,16 +84,18 @@ export class BaySim {
       const maxJets = clamp(1 + Math.floor(g.time / 150) + (this.alert > 6 ? 1 : 0), 1, d.maxJets);
       if (this.jetT <= 0 && jets < maxJets && g.player.targetable && g.canLaunch) {
         this.jetT = rand(22, 38);
-        g.add(new Jet(g, h.door.x, h.door.y, Math.PI / 2, h.makeLaunch(16, 128, 170)));
+        const jet = new Jet(g, h.door.x, h.door.y, Math.PI / 2, h.makeLaunch(16, 128, 170));
+        applyMark(jet, this.topMark);
+        g.add(jet);
         g.comms.ticker('Interceptor taxiing out at Gullrest', 'alert');
       }
       if (h.alive) this.bomberT -= dt;
-      if (!this.bomberWarned && this.bomberT < 25) {
+      if (!this.bomberWarned && this.bomberT < 25 && g.carrier.alive) {
         this.bomberWarned = true;
         g.comms.ticker('INTERCEPT: Combine bomber wing fuelling at Gullrest', 'alert');
         g.comms.say('control', 'Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us.', 2);
       }
-      if (this.bomberT <= 0 && g.canLaunch) {
+      if (this.bomberT <= 0 && g.canLaunch && g.carrier.alive) {
         this.bomberT = rand(65, 90) / d.prod;
         this.bomberWarned = this.bomberT > 25 ? false : true;
         const n = clamp(1 + Math.floor((g.time - d.bomberStart) / 200), 1, 3);
@@ -109,6 +115,21 @@ export class BaySim {
     f.setLevel(f.level + 1);
     this.g.comms.ticker(`${f.island.name} foundry expands to grade ${f.level}`, 'enemy');
     if (f.level === 3) this.g.comms.say('control', `Kestrel, the ${f.island.name} foundry has expanded. Expect missile sites there now.`, 1, 'lvl', 20);
+  }
+
+  /** best mark any standing foundry fields (aircraft from Gullrest use it) */
+  get topMark() { return Math.max(1, ...this.aliveFactories().map((f) => f.mark)); }
+  private marksAnnounced = new Set<number>();
+  markUp(f: Factory, mk: number) {
+    const g = this.g;
+    f.mark = mk;
+    for (const e of f.defenses) if (e.alive) applyMark(e, mk);
+    g.comms.ticker(`${f.island.name} foundry now fields Mk ${mk === 2 ? 'II' : 'III'} vehicles`, 'enemy');
+    if (!this.marksAnnounced.has(mk)) {
+      this.marksAnnounced.add(mk);
+      if (mk === 2) g.comms.say('control', 'Heads up, Kestrel. Their foundries are turning out upgraded vehicles. Mark two armour is tougher and hits harder.', 1);
+      else g.comms.say('control', 'Mark three units sighted, Kestrel. The longer those foundries stand, the nastier their kit gets.', 1);
+    }
   }
 
   tryBuild(f: Factory, preferSam = false) {
@@ -131,6 +152,7 @@ export class BaySim {
       const s = findLandSpot(f.x, f.z, 35, 140, 1.8, 20, 40, 7); if (s) { addFootprint(s.x, s.y, 5, { dynamic: true }); e = new AAGun(g, s.x, s.y, f); }
     }
     if (!e) return;
+    applyMark(e, f.mark);
     f.defenses.push(e);
     g.add(e);
     g.particles.sparks(e.x, e.y + 3, e.z, 8);

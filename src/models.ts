@@ -214,6 +214,59 @@ export function makeFactory(level: number) {
   return g;
 }
 
+/** Palm Cay forward pad: a landing disc with an H, edge lights, fuel drums, an ammo tent and a windsock */
+export function makeHelipad() {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(15, 16, 1.2, 24), mat(0x3d4044));
+  disc.position.y = 0; disc.receiveShadow = true; g.add(disc);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(12.5, 13.5, 32).rotateX(-Math.PI / 2), mat(0xf1c40f));
+  ring.position.y = 0.62; g.add(ring);
+  g.add(box(1.4, 0.1, 9, 0xeeeeee, -3, 0.62, 0, false), box(1.4, 0.1, 9, 0xeeeeee, 3, 0.62, 0, false), box(6, 0.1, 1.4, 0xeeeeee, 0, 0.62, 0, false));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat(0x7cff9a, { emissive: 0x2aff60 }));
+    l.position.set(Math.cos(a) * 15.5, 0.9, Math.sin(a) * 15.5); g.add(l);
+  }
+  for (let i = 0; i < 5; i++) g.add(cyl(1.1, 1.1, 2.6, i % 2 ? 0x2e6b3a : 0x8a2d22, 8, 20 + (i % 3) * 2.4, 1.3, -6 + Math.floor(i / 3) * 2.6));
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(5, 5, 4), mat(0x6b7a4a));
+  tent.position.set(-20, 2.5, 6); tent.rotation.y = Math.PI / 4; g.add(tent);
+  g.add(box(0.4, 9, 0.4, 0x999999, -18, 4.5, -12));
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(1, 4, 8), mat(0xff7a1a));
+  sock.rotation.z = Math.PI / 2; sock.position.set(-16, 8.6, -12); g.add(sock);
+  return g;
+}
+
+/** hostage compound: a fenced yard with a hut and a gate (local origin at the yard centre) */
+export function makeCompound() {
+  const g = new THREE.Group();
+  g.add(box(26, 0.3, 26, 0x6b5b45, 0, 0.15, 0));
+  for (let i = -12; i <= 12; i += 3) {
+    for (const [x, z] of [[i, -13], [i, 13], [-13, i], [13, i]]) if (!(z === 13 && Math.abs(x) < 4)) g.add(box(0.5, 3.2, 0.5, 0x5a5550, x, 1.6, z));
+  }
+  for (const [w, d, x, z] of [[26, 0.15, 0, -13], [26, 0.15, 0, 13], [0.15, 26, -13, 0], [0.15, 26, 13, 0]]) {
+    g.add(box(w, 0.15, d, 0x8a8580, x, 2.9, z, false)); g.add(box(w, 0.15, d, 0x8a8580, x, 1.6, z, false));
+  }
+  g.add(box(9, 4.5, 6, 0x7a6a55, -6, 2.25, -7));
+  const roof = box(10, 0.6, 7, 0x4a3a2a, -6, 4.8, -7); roof.rotation.z = 0.08; g.add(roof);
+  g.add(box(2, 3, 0.2, 0x3a2a1a, -6, 1.5, -3.9, false));
+  return g;
+}
+
+/** compound guard tower: four legs, a platform and a swivelling gun */
+export function makeGuardTower() {
+  const g = new THREE.Group();
+  for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) g.add(box(0.5, 10, 0.5, 0x4a4036, x, 5, z));
+  g.add(box(5.6, 0.6, 5.6, 0x5a4a3a, 0, 10, 0));
+  g.add(box(5.6, 1.4, 0.3, 0x5a4a3a, 0, 11, 2.7), box(5.6, 1.4, 0.3, 0x5a4a3a, 0, 11, -2.7));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.2, 4), mat(0x3a3028));
+  roof.position.y = 14.6; roof.rotation.y = Math.PI / 4; g.add(roof);
+  const turret = new THREE.Group(); turret.position.y = 11.6;
+  turret.add(box(1.2, 1, 1.6, 0x2a2a2a, 0, 0, 0), box(0.35, 0.35, 3.4, 0x1a1a1a, 0, 0.1, 2));
+  g.add(turret);
+  g.userData.turret = turret;
+  return g;
+}
+
 export function makeCrater() {
   const g = new THREE.Group();
   const r = 4.5 + Math.random() * 2;

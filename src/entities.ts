@@ -103,6 +103,14 @@ export class Carrier extends Entity {
       if (Math.random() < dt * 6) this.g.particles.wake(this.x + (Math.random() - 0.5) * 20, this.z - 110, 3);
     }
     ud.radar.rotation.y += dt * 1.5;
+    if (!this.alive && this.g.state === 'playing') {
+      // going down: lists, burns and slips under, then the wreck is gone
+      this.sinkT = Math.min(1.8, this.sinkT + dt * 0.08);
+      if (this.sinkT < 1.6 && Math.random() < dt * 8) this.g.particles.fire(this.x + rand(-20, 20), 10 - this.sinkT * 5, this.z + rand(-80, 80), 3);
+      if (Math.random() < dt * 4 * (1.8 - this.sinkT)) this.g.particles.smokePuff(this.x + rand(-20, 20), 12, this.z + rand(-80, 80), 6, 0.95, 10, 4);
+      for (const c of this.crew) c.visible = false;
+      if (this.sinkT >= 1.8) this.obj.visible = false;
+    }
     // gentle bobbing
     this.obj.position.y = Math.sin(this.g.time * 0.6) * 0.4 - this.sinkT * 6;
     this.obj.rotation.z = Math.sin(this.g.time * 0.45) * 0.008 + this.sinkT * 0.12;
@@ -162,6 +170,9 @@ export class Carrier extends Entity {
 
 export class Factory extends Entity {
   level = 1;
+  /** vehicle research: Mk II at 110, Mk III at 260 */
+  research = 0;
+  mark = 1;
   stock = 25;
   upgrade = 0;
   defenses: Entity[] = [];
@@ -256,7 +267,45 @@ export class Factory extends Entity {
 // ----------------------------------------------------------------------------
 // Static & mobile defenses
 
-abstract class Gunner extends Entity {
+// ----------------------------------------------------------------------------
+// Vehicle marks: foundries left standing research better kit. Mk II and Mk III units are tougher,
+// faster and hit harder, and carry a coloured stripe (yellow Mk II, red Mk III).
+
+export const MARK = [
+  { hp: 1, dmg: 1, rate: 1, speed: 1, range: 1, score: 1, name: '' },
+  { hp: 1, dmg: 1, rate: 1, speed: 1, range: 1, score: 1, name: '' },
+  { hp: 1.45, dmg: 1.3, rate: 0.85, speed: 1.15, range: 1.1, score: 1.3, name: ' Mk II' },
+  { hp: 1.9, dmg: 1.6, rate: 0.7, speed: 1.3, range: 1.2, score: 1.6, name: ' Mk III' },
+];
+const MARK_COLOR = [0, 0, 0xf1c40f, 0xe03a2a];
+/** raise an entity to a mark: scales stats from its Mk I values and adds the stripe */
+export function applyMark(e: Entity & { mark?: number; base?: Record<string, number>; dmgMul?: number; speed?: number; range?: number; rate?: number }, m: number) {
+  m = Math.max(1, Math.min(3, m));
+  if ((e.mark ?? 1) >= m) return;
+  const b = e.base ?? (e.base = { hp: e.maxHp, score: e.score, speed: e.speed ?? 0, range: e.range ?? 0, rate: e.rate ?? 0, label: 0 });
+  if (!e.base.labelSet) { (e as any).baseLabel = e.label; e.base.labelSet = 1; }
+  const k = MARK[m], frac = e.hp / e.maxHp;
+  e.mark = m;
+  e.maxHp = b.hp * k.hp; e.hp = e.maxHp * frac;
+  e.score = Math.round(b.score * k.score);
+  e.dmgMul = k.dmg;
+  if (e.speed !== undefined) e.speed = b.speed * k.speed;
+  if (e.range !== undefined) e.range = b.range * k.range;
+  if (e.rate !== undefined) e.rate = b.rate * k.rate;
+  e.label = (e as any).baseLabel + k.name;
+  // stripe: a coloured band on the turret (or the hull)
+  const host: THREE.Object3D = e.obj.userData.turret ?? e.obj;
+  host.getObjectByName('mark')?.removeFromParent();
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(e.radius * 0.55, 0.5, e.radius * 0.55), M.mat(MARK_COLOR[m], { emissive: MARK_COLOR[m] }));
+  stripe.name = 'mark';
+  stripe.position.y = e.kind === 'jet' ? 1.6 : 3.4;
+  host.add(stripe);
+}
+
+export abstract class Gunner extends Entity {
+  mark = 1;
+  dmgMul = 1;
+  base?: Record<string, number>;
   cd = rand(1, 3);
   range = 230;
   rate = 1.8;
@@ -317,7 +366,7 @@ export class SAMSite extends Gunner {
     if (this.cd <= 0) {
       this.cd = this.rate * rand(0.85, 1.2) / this.g.sim.alertMul();
       const a = this.turret.rotation.y + this.heading;
-      this.g.fire({ kind: 'missile', team: 'enemy', x: this.x, y: this.y + 5, z: this.z, vx: Math.sin(a) * 60, vz: Math.cos(a) * 60, life: 5, dmg: 13, y0: this.y + 5, y1: ALT, dur: 1.2, speed: 135 });
+      this.g.fire({ kind: 'missile', team: 'enemy', x: this.x, y: this.y + 5, z: this.z, vx: Math.sin(a) * 60, vz: Math.cos(a) * 60, life: 5, dmg: 13 * this.dmgMul, y0: this.y + 5, y1: ALT, dur: 1.2, speed: 135 });
       this.g.audio.missile(this.g.vol(this.x, this.z));
       this.g.hud.missileWarning();
     }
@@ -522,6 +571,9 @@ export class GroundLaunch {
 
 export class Jet extends Entity {
   speed = 128;
+  mark = 1;
+  dmgMul = 1;
+  base?: Record<string, number>;
   cd = 2;
   burst = 0;
   lifeT = 0;
@@ -559,7 +611,7 @@ export class Jet extends Entity {
     }
     // keep away from the carrier's guns
     const dc = wrapDist(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z);
-    if (dc < 360) target = wrapAngleTo(CARRIER_POS.x, CARRIER_POS.z, this.x, this.z);
+    if (dc < 360 && this.g.carrier.alive) target = wrapAngleTo(CARRIER_POS.x, CARRIER_POS.z, this.x, this.z);
     const before = this.heading;
     if (d > 70 || this.leaving) this.heading = turnToward(this.heading, target, dt * 1.5);
     this.bank = lerp(this.bank, clamp(wrapAngle(this.heading - before) / dt * -0.5, -1, 1), dt * 4);
@@ -575,7 +627,7 @@ export class Jet extends Entity {
     if (this.burst > 0 && Math.random() < dt * 12) {
       this.burst--;
       const a = this.heading + rand(-0.05, 0.05);
-      this.g.fire({ kind: 'jetgun', team: 'enemy', x: this.x, y: this.y, z: this.z, vx: Math.sin(a) * 330 + Math.sin(this.heading) * this.speed, vz: Math.cos(a) * 330 + Math.cos(this.heading) * this.speed, life: 0.9, dmg: 2.5, y0: this.y, y1: ALT, dur: 0.3 });
+      this.g.fire({ kind: 'jetgun', team: 'enemy', x: this.x, y: this.y, z: this.z, vx: Math.sin(a) * 330 + Math.sin(this.heading) * this.speed, vz: Math.cos(a) * 330 + Math.cos(this.heading) * this.speed, life: 0.9, dmg: 2.5 * this.dmgMul, y0: this.y, y1: ALT, dur: 0.3 });
       this.g.audio.enemyShot(this.g.vol(this.x, this.z) * 0.8);
     }
   }
@@ -613,6 +665,7 @@ export class Bomber extends Entity {
       this.launch = null; this.air = true;
     }
     if (this.y < 52) this.y = Math.min(52, this.y + dt * 12);
+    if (!this.g.carrier.alive) this.phase = 'outbound';
     const cx = CARRIER_POS.x + this.offset, cz = CARRIER_POS.z;
     if (this.phase === 'inbound') {
       this.heading = turnToward(this.heading, wrapAngleTo(this.x, this.z, cx, cz), dt * 0.4);
@@ -736,7 +789,7 @@ export class Battleship extends Entity {
     const turrets: THREE.Object3D[] = this.obj.userData.turrets;
     const ta = wrapAngleTo(this.x, this.z, CARRIER_POS.x, CARRIER_POS.z) - this.heading;
     for (const t of turrets) t.rotation.y = turnToward(t.rotation.y, dc < 700 ? ta : (t.position.z < 0 ? Math.PI : 0), dt * 0.4);
-    if (dc < 560) {
+    if (dc < 560 && this.g.carrier.alive) {
       this.mainCd -= dt;
       if (this.mainCd <= 0) {
         this.mainCd = rand(3.2, 4.5);

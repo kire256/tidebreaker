@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
+import { Rescue, Compound } from './rescue';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
 import { HUD } from './hud';
@@ -8,13 +9,13 @@ import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
 import { Weather } from './weather';
 import { Achievements } from './achievements';
-import { Player, padPos } from './player';
+import { Player, forwardPad, FORWARD_PAD } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from './sim';
 import {
   Entity, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
-import { setNightLevel, makeFishingBoat } from './models';
+import { setNightLevel, makeFishingBoat, makeHelipad } from './models';
 import {
   ISLANDS, buildTerrain, addFootprint, clearDynamicFootprints, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
 } from './world';
@@ -72,11 +73,15 @@ export class Game {
   shipyard!: Shipyard;
   hangar: Hangar | null = null;
   runway: Runway | null = null;
+  carrierSunk = false;
+  rescue = new Rescue(this);
   flyby!: MenuFlyby;
   /** where the latest bomb went off (runway craters) */
   lastBlast: THREE.Vector2 | null = null;
   /** aircraft can take off from Gullrest: hangar standing and runway not cratered shut */
   get canLaunch() { return !!this.hangar?.alive && this.runwayOpen; }
+  /** where the gunship goes home to: the carrier's pad, or the forward pad once the carrier is gone */
+  homePad() { const p = this.player.basePad(); return new THREE.Vector2(p.x, p.z); }
   get runwayOpen() { return !this.runway || this.runway.alive; }
   radar: RadarStation | null = null;
   factories: Factory[] = [];
@@ -257,6 +262,11 @@ export class Game {
     const rx = gull.x + 30, rz = gull.z - 10, ux = Math.sin(0.15) * 130, uz = Math.cos(0.15) * 130;
     addFootprint(rx - ux, rz - uz, 20, { bx: rx + ux, bz: rz + uz });
     addFootprint(gull.x - 40, gull.z + 60, 26);
+    // Palm Cay forward pad: rearm only, the fallback base if the Meridian is lost
+    const fp = makeHelipad();
+    fp.position.set(FORWARD_PAD.x, FORWARD_PAD.y - 0.6, FORWARD_PAD.z);
+    this.scene.add(fp);
+    addFootprint(FORWARD_PAD.x, FORWARD_PAD.z, 30);
     // docks
     for (const isl of ISLANDS) if (isl.port) addFootprint(isl.port.x, isl.port.y, 14);
   }
@@ -274,8 +284,10 @@ export class Game {
 
     this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
     this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
+    this.carrierSunk = false;
     this.carrier = new Carrier(this);
     this.add(this.carrier);
+    this.rescue.setup();
     for (const isl of ISLANDS) {
       if (this.isFactory(isl)) {
         const f = new Factory(this, isl);
@@ -327,9 +339,9 @@ export class Game {
     this.respawnT = -1;
     this.env.time = 0.36;
     this.env.frozen = false;
-    const pad = padPos();
-    this.camTarget.set(pad.x, 0, pad.y);
-    this.camPos.set(pad.x, 215, pad.y + 140);
+    const pad = this.player.basePad();
+    this.camTarget.set(pad.x, 0, pad.z);
+    this.camPos.set(pad.x, 215, pad.z + 140);
   }
 
   add(e: Entity) { this.entities.push(e); this.scene.add(e.obj); }
@@ -356,7 +368,7 @@ export class Game {
     const spread = (this.radar?.alive ? 6 : 12) + this.weather.spreadBonus;
     const tx = p.x + p.vx * tt * lead + rand(-spread, spread), tz = p.z + p.vz * tt * lead + rand(-spread, spread);
     const a = angleTo(from.x, from.z, tx, tz);
-    this.fire({ kind, team: 'enemy', x: from.x, y, z: from.z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, life: Math.min(2.4, tt * 1.25 + 0.25), dmg, y0: y, y1: ALT, dur: Math.max(0.2, tt) });
+    this.fire({ kind, team: 'enemy', x: from.x, y, z: from.z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, life: Math.min(2.4, tt * 1.25 + 0.25), dmg: dmg * ((from as { dmgMul?: number }).dmgMul ?? 1), y0: y, y1: ALT, dur: Math.max(0.2, tt) });
     if (Math.random() < 0.5) this.audio.enemyShot(this.vol(from.x, from.z) * 0.7);
   }
 
@@ -370,6 +382,7 @@ export class Game {
     this.shake(0.5);
     this.lastBlast = new THREE.Vector2(x, z);
     for (const e of this.entities) {
+      if (e.kind === 'compound') { if (byPlayer && e.hitTest(x, z, radius * 0.5)) (e as Compound).bombed(); continue; }
       if (!e.alive || e.air || e.team === 'friend') continue;
       if (e.hitTest(x, z, radius * 0.5)) e.damage(dmg, 'bomb', byPlayer);
       else if (e.hitTest(x, z, radius)) e.damage(dmg * 0.45, 'blast', byPlayer);
@@ -607,7 +620,7 @@ export class Game {
         }
         break;
       case 'carrier':
-        this.startDefeat('carrier');
+        this.carrierLost();
         break;
       default:
         if (byPlayer && !e.air && e.team === 'enemy') { this.stats.ground++; this.ach.count('ground', 1, 500, 'demolition'); }
@@ -623,12 +636,14 @@ export class Game {
   }
 
   onLanded() {
+    if (this.state === 'playing') this.rescue.delivered();
     if (this.state === 'playing' && this.player.hp < this.player.maxHp * 0.15) this.ach.unlock('close_call');
     if (this.state === 'victory' && this.cine && this.cine.landedAt < 0) this.cine.landedAt = this.cine.t;
   }
 
   onPlayerDied() {
     if (this.state !== 'playing') return;
+    this.rescue.lostAboard();
     this.lives--;
     this.stats.deaths++;
     if (this.lives <= 0) { this.startDefeat('lives'); return; }
@@ -718,6 +733,18 @@ export class Game {
     this.shake(2);
   }
 
+  /** the Meridian is sunk: the fight goes on from the Palm Cay forward pad (rearm only, no repairs) */
+  carrierLost() {
+    this.carrierSunk = true;
+    this.hud.bigMessage('MERIDIAN LOST', 'alert', 4);
+    this.comms.ticker('CVS MERIDIAN SUNK: Kestrel diverts to the Palm Cay forward pad', 'alert');
+    this.comms.say('control', 'Meridian is going down! Abandon ship! Kestrel, divert to the forward pad on Palm Cay. You can rearm there, but there is no repair crew.', 2);
+    this.comms.say('enemy', 'Your carrier is at the bottom of the bay. Land and surrender, pilot.', 1);
+    this.audio.alarm();
+    const p = this.player;
+    if (p.state === 'landed' || p.state === 'landing') { p.state = 'flying'; p.invuln = Math.max(p.invuln, 2); }
+  }
+
   startDefeat(reason: 'carrier' | 'lives') {
     if (this.state === 'defeat') return;
     this.state = 'defeat';
@@ -770,7 +797,8 @@ export class Game {
       ${row('Missiles shot down', s.missiles)}
       ${row('Gunships lost', s.deaths)}
       ${row('Civilian targets hit', s.civilians)}
-      ${row('Meridian hull', `${Math.max(0, Math.round(this.carrier.hp))}%`)}
+      ${row('Civilians rescued', `${this.rescue.rescued} / ${this.rescue.total}`)}
+      ${row('Meridian hull', this.carrier.alive ? `${Math.max(0, Math.round(this.carrier.hp))}%` : 'Sunk')}
       </table>
       <div class="db-score">SCORE ${this.score.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
       <div class="db-rank">RANK: ${this.rank(victory)}</div>`;
@@ -838,6 +866,7 @@ export class Game {
 
     if (this.state === 'playing') {
       this.sim.update(dt);
+      this.rescue.update();
       this.player.update(dt, inp);
       if (this.respawnT > 0) {
         this.respawnT -= dt;
@@ -1030,7 +1059,7 @@ export class Game {
         else this.comms.say('control', 'Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!', 2);
         this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
         this.env.frozen = true;
-        p.autoTarget = padPos();
+        p.autoTarget = this.homePad();
         if (p.state === 'dead' || p.state === 'crashing') { p.respawn(); c.landedAt = c.t; }
         else if (p.state === 'landed') c.landedAt = c.t;
         else p.state = 'auto';
@@ -1038,7 +1067,7 @@ export class Game {
       }
       return;
     }
-    p.autoTarget = padPos();
+    p.autoTarget = this.homePad();
     // dusk falls over the bay
     this.env.time = lerp(this.env.time, 0.8, 1 - Math.exp(-dt * 0.35));
     // phase 1: remaining Combine units surrender / scuttle one by one
@@ -1085,8 +1114,9 @@ export class Game {
     // orbiting camera around the carrier at dusk
     const a = since * 0.09 + 0.6;
     const r = 260 - Math.min(80, since * 4);
-    this.camTarget.lerp(new THREE.Vector3(CARRIER_POS.x, 40, CARRIER_POS.z), dt * 1.2);
-    this.camPos.lerp(new THREE.Vector3(CARRIER_POS.x + Math.sin(a) * r, 60 + Math.sin(since * 0.2) * 20, CARRIER_POS.z + Math.cos(a) * r), dt * 1.2);
+    const home = this.carrier.alive ? new THREE.Vector2(CARRIER_POS.x, CARRIER_POS.z) : this.homePad();
+    this.camTarget.lerp(new THREE.Vector3(home.x, 40, home.y), dt * 1.2);
+    this.camPos.lerp(new THREE.Vector3(home.x + Math.sin(a) * r, 60 + Math.sin(since * 0.2) * 20, home.y + Math.cos(a) * r), dt * 1.2);
     if (since > 16 && c.phase === 2) { c.phase = 3; this.debrief(true); }
   }
 

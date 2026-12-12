@@ -130,6 +130,16 @@
   "text": "Copy, Meridian. Kestrel lifting."
  },
  {
+  "id": "8a7c81f4",
+  "speaker": "control",
+  "text": "Meridian is going down! Abandon ship! Kestrel, divert to the forward pad on Palm Cay. You can rearm there, but there is no repair crew."
+ },
+ {
+  "id": "5a8c32db",
+  "speaker": "enemy",
+  "text": "Your carrier is at the bottom of the bay. Land and surrender, pilot."
+ },
+ {
   "id": "1e02ab1d",
   "speaker": "control",
   "text": "All hands, abandon ship. Abandon ship."
@@ -230,6 +240,11 @@
   "text": "Operation Iron Crown. Destroy all ten foundries and break the Combine for good. Good hunting, Kestrel."
  },
  {
+  "id": "bee2fcee",
+  "speaker": "control",
+  "text": "Bombs loaded at the forward pad. No repair crew there, so watch your hull."
+ },
+ {
   "id": "d8c819d4",
   "speaker": "control",
   "text": "Kestrel, you are rearmed and refuelled. Good hunting."
@@ -305,9 +320,64 @@
   "text": "I'm going in! Mayday!"
  },
  {
+  "id": "07b66e78",
+  "speaker": "pilot",
+  "text": "Guards are down. Going in low for the civilians."
+ },
+ {
+  "id": "0f99abb6",
+  "speaker": "pilot",
+  "text": "Cabin is full. Taking this load home first."
+ },
+ {
+  "id": "e6eaada7",
+  "speaker": "pilot",
+  "text": "Civilians aboard. Heading home."
+ },
+ {
+  "id": "4d63cafa",
+  "speaker": "pilot",
+  "text": "Got them! Bringing them home, Meridian."
+ },
+ {
+  "id": "dee73cd4",
+  "speaker": "control",
+  "text": "You hit the compound! There were civilians in there, Kestrel!"
+ },
+ {
+  "id": "158d91ac",
+  "speaker": "control",
+  "text": "Kestrel, the Combine is holding civilians in island compounds. Knock out the guard towers, hover low over the yard, and bring them home."
+ },
+ {
+  "id": "d4e9a8a8",
+  "speaker": "control",
+  "text": "Civilians are safe with us. Outstanding work, Kestrel."
+ },
+ {
+  "id": "92869891",
+  "speaker": "control",
+  "text": "Medics have them. Well done, Kestrel."
+ },
+ {
+  "id": "75be1f92",
+  "speaker": "control",
+  "text": "We lost the civilians with the gunship. Terrible news."
+ },
+ {
   "id": "4e16224b",
   "speaker": "control",
   "text": "Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us."
+ },
+ {
+  "id": "2ce3f171",
+  "speaker": "control",
+  "text": "Heads up, Kestrel. Their foundries are turning out upgraded vehicles. Mark two armour is tougher and hits harder."
+ },
+ {
+  "id": "7613e4ac",
+  "speaker": "control",
+  "text": "Mark three units sighted, Kestrel. The longer those foundries stand, the nastier their kit gets."
  },
  {
   "id": "a129e4d1",

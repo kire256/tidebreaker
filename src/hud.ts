@@ -1,3 +1,4 @@
+import { FORWARD_PAD } from './player';
 import * as THREE from 'three';
 import type { Game } from './game';
 import { heightAt, WORLD_HALF, CARRIER_POS, ISLANDS } from './world';
@@ -102,11 +103,14 @@ export class HUD {
     const tb = document.getElementById('t-turbo');
     if (tb) { tb.style.setProperty('--charge', String(p.turboT > 0 ? 1 : tc)); tb.classList.toggle('ready', tc >= 1); }
     $('score').textContent = g.score.toLocaleString();
+    const pr = document.getElementById('pass-row');
+    if (pr) { pr.style.display = p.passengers > 0 ? '' : 'none'; $('pass').textContent = `${p.passengers} / ${p.cabin}`; }
     // objectives
     $('foundries').innerHTML = g.factories.map((f) => `<span class="fpip ${f.alive ? 'alive' : 'dead'}" title="${f.label}"></span>`).join('');
     const cf = clamp(g.carrier.hp / g.carrier.maxHp, 0, 1);
     ($('carrier-fill') as HTMLElement).style.width = `${cf * 100}%`;
     $('carrier-bar').classList.toggle('flash', this.carrierFlashT > 0);
+    $('carrier-bar').classList.toggle('sunk', !g.carrier.alive);
     this.carrierFlashT -= dt;
     const bs = g.sim.battleship;
     if (bs && bs.alive) {
@@ -121,7 +125,11 @@ export class HUD {
     $('clock').textContent = fmtTime(g.time);
     // status line
     let status = '';
-    if (p.state === 'landed') status = p.bombs < p.maxBombs || p.hp < p.maxHp || p.flares < p.maxFlares ? 'ON DECK — REARMING & REPAIRING' : 'ON DECK — READY. THRUST TO LIFT OFF';
+    if (p.state === 'landed') {
+      const deck = p.pad.carrier, busy = p.bombs < p.maxBombs || p.flares < p.maxFlares || (deck && p.hp < p.maxHp);
+      status = deck ? (busy ? 'ON DECK — REARMING & REPAIRING' : 'ON DECK — READY. THRUST TO LIFT OFF')
+        : (busy ? 'FORWARD PAD — REARMING (NO REPAIRS)' : 'FORWARD PAD — READY. THRUST TO LIFT OFF');
+    }
     else if (p.state === 'landing') status = 'LANDING';
     else if (p.bombs === 0) status = 'OUT OF BOMBS — RETURN TO MERIDIAN';
     else if (p.hp < 35) status = 'DAMAGE CRITICAL — RETURN TO MERIDIAN';
@@ -209,11 +217,23 @@ export class HUD {
       else if (e.kind === 'jet') dot(e.x, e.z, '#ff4a4a', 2.2);
       else if (e.kind === 'hangar' || e.kind === 'radar') { const [mx, mz] = this.toMap(e.x, e.z); c.strokeStyle = '#ffb04a'; c.strokeRect(mx - 3, mz - 3, 6, 6); }
       else if (e.kind === 'boat') dot(e.x, e.z, 'rgba(255,120,80,0.7)', 1.5);
+      else if (e.kind === 'compound' && (e as unknown as { hostages: number }).hostages > 0) {
+        // civilians to rescue: hollow while guarded, filled once the towers are down
+        const [mx, mz] = this.toMap(e.x, e.z), free = !(e as unknown as { guarded: boolean }).guarded;
+        c.strokeStyle = '#4af0e0'; c.fillStyle = '#4af0e0';
+        c.beginPath(); c.arc(mx, mz, 4, 0, Math.PI * 2); free ? c.fill() : c.stroke();
+      }
     }
-    // carrier
-    {
+    // carrier (or the forward pad once it is gone)
+    if (g.carrier.alive) {
       const [mx, mz] = this.toMap(CARRIER_POS.x, CARRIER_POS.z);
       c.fillStyle = '#4ab4ff'; c.fillRect(mx - 2.5, mz - 9, 5, 18);
+    }
+    {
+      const [mx, mz] = this.toMap(FORWARD_PAD.x, FORWARD_PAD.z);
+      c.strokeStyle = '#4ab4ff'; c.lineWidth = 1.5; c.beginPath(); c.arc(mx, mz, 4, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#4ab4ff'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', mx, mz + 0.5);
+      c.lineWidth = 1;
     }
     // player
     c.save();

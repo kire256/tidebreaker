@@ -2,13 +2,20 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Input } from './input';
 import { makeGunship } from './models';
-import { ALT, CARRIER_POS, DECK_Y, heightAt, wrapCoord, wrapDelta, wrapDist, wrapAngleTo } from './world';
+import { ALT, CARRIER_POS, DECK_Y, heightAt, wrapCoord, wrapDelta, wrapDist, wrapAngleTo, ISLANDS } from './world';
 import { clamp, lerp, rand, turnToward, wrapAngle, angleTo, dist } from './util';
 
 export type PlayerState = 'flying' | 'landing' | 'landed' | 'crashing' | 'dead' | 'auto';
 
 /** landing pad position; follows the moving carrier */
 export const padPos = () => new THREE.Vector2(CARRIER_POS.x, wrapCoord(CARRIER_POS.z - 20));
+
+/** somewhere the gunship can land: the carrier's deck (rearm and repair) or the Palm Cay forward pad (rearm only) */
+export interface Pad { x: number; z: number; y: number; heading: number; carrier: boolean }
+const cay = ISLANDS.find((i) => i.name === 'Palm Cay')!;
+export const FORWARD_PAD = { x: cay.x + 6, z: cay.z - 4, get y() { return Math.max(heightAt(this.x, this.z), 0.5) + 0.6; } };
+export function carrierPad(): Pad { const p = padPos(); return { x: p.x, z: p.y, y: DECK_Y, heading: Math.PI, carrier: true }; }
+export function forwardPad(): Pad { return { x: FORWARD_PAD.x, z: FORWARD_PAD.z, y: FORWARD_PAD.y, heading: 0, carrier: false }; }
 
 export class Player {
   obj: THREE.Group;
@@ -27,6 +34,13 @@ export class Player {
   crashT = 0;
   rearmT = 0;
   autoTarget: THREE.Vector2 | null = null;
+  /** the pad being landed on or sat on */
+  pad: Pad = carrierPad();
+  /** rescued civilians aboard */
+  passengers = 0;
+  readonly cabin = 8;
+  /** hovering low over a rescue site: the autopilot drops towards the ground */
+  hoverLow = 0;
   light: THREE.SpotLight;
   lowHpWarnT = 0;
   constructor(private g: Game) {
@@ -42,10 +56,18 @@ export class Player {
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get targetable() { return (this.state === 'flying' || this.state === 'auto') && this.invuln <= 0 && this.g.state === 'playing'; }
-  get onDeck() { return Math.abs(wrapDelta(CARRIER_POS.x, this.x)) < 28 && Math.abs(wrapDelta(CARRIER_POS.z, this.z)) < 98; }
+  get onDeck() { return this.g.carrier.alive && Math.abs(wrapDelta(CARRIER_POS.x, this.x)) < 28 && Math.abs(wrapDelta(CARRIER_POS.z, this.z)) < 98; }
+  get onForwardPad() { return wrapDist(this.x, this.z, FORWARD_PAD.x, FORWARD_PAD.z) < 26; }
+  /** the pad under the gunship, if any */
+  padHere(): Pad | null { return this.onDeck ? carrierPad() : this.onForwardPad ? forwardPad() : null; }
+  /** where to respawn and where cinematics fly home to */
+  basePad(): Pad { return this.g.carrier.alive ? carrierPad() : forwardPad(); }
+  /** keep a moving pad's position current */
+  private livePad(): Pad { return this.pad.carrier ? carrierPad() : forwardPad(); }
 
   /** height of the carrier's island superstructure (and its mast) at a world point; 0 elsewhere */
   carrierObstacle(x: number, z: number) {
+    if (!this.g.carrier.alive) return 0;
     // carrier faces PI, so its local frame is the world frame mirrored
     const lx = -wrapDelta(CARRIER_POS.x, x), lz = -wrapDelta(CARRIER_POS.z, z);
     if (lx < 17 || lx > 33 || lz < -40 || lz > 0) return 0;
@@ -73,10 +95,12 @@ export class Player {
   get turboCharge() { return this.turboT > 0 ? 0 : 1 - this.turboCd / this.TURBO_CD; }
 
   respawn() {
-    const pad = padPos();
-    this.x = pad.x; this.z = pad.y; this.vx = this.vz = 0;
-    this.heading = Math.PI;
-    this.alt = DECK_Y + 3;
+    const pad = this.basePad();
+    this.pad = pad;
+    this.x = pad.x; this.z = pad.z; this.vx = this.vz = 0;
+    this.heading = pad.heading;
+    this.alt = pad.y + 3;
+    this.passengers = 0; this.hoverLow = 0;
     this.hp = this.maxHp;
     this.bombs = this.maxBombs;
     this.flares = this.maxFlares;
@@ -91,6 +115,7 @@ export class Player {
     const g = this.g;
     const ud = this.obj.userData;
     this.invuln = Math.max(0, this.invuln - dt);
+    this.hoverLow = Math.max(0, this.hoverLow - dt * 0.8);
     // rotor animation always
     const rotorSpeed = this.state === 'dead' ? 0 : this.state === 'landed' && g.state !== 'playing' ? 14 : 30;
     ud.rotor.rotation.y += dt * rotorSpeed;
@@ -138,7 +163,7 @@ export class Player {
       const fx = Math.sin(target), fz = Math.cos(target);
       this.vx = lerp(this.vx, fx * want, dt * 1.5); this.vz = lerp(this.vz, fz * want, dt * 1.5);
       thrust = want / 60;
-      if (d < 4 && this.speed < 12) { this.state = 'landing'; }
+      if (d < 4 && this.speed < 12) { this.pad = this.basePad(); this.state = 'landing'; }
     }
 
     // turbo: strong push along the direction of travel (or the nose when hovering), higher speed cap
@@ -164,7 +189,7 @@ export class Player {
     if (sp > max) { const f = this.turboT > 0 ? max / sp : Math.max(max / sp, 1 - dt * 2.2); this.vx *= f; this.vz *= f; }
 
     // ride along with the moving carrier while on (or settling onto) the deck
-    if (this.state === 'landed' || this.state === 'landing') {
+    if ((this.state === 'landed' || this.state === 'landing') && this.pad.carrier) {
       const nz = wrapCoord(this.z + g.carrier.dz);
       if (Math.abs(nz - (this.z + g.carrier.dz)) > 1) g.onPlayerWrap(0, nz - (this.z + g.carrier.dz));
       this.z = nz;
@@ -178,11 +203,12 @@ export class Player {
       // rearm & repair
       if (g.state === 'playing') {
         this.rearmT -= dt;
-        if (this.rearmT <= 0 && (this.bombs < this.maxBombs || this.hp < this.maxHp || this.flares < this.maxFlares)) {
+        if (this.rearmT <= 0 && (this.bombs < this.maxBombs || (this.hp < this.maxHp && this.pad.carrier) || this.flares < this.maxFlares)) {
           this.rearmT = 0.22;
           if (this.flares < this.maxFlares) this.flares++;
           if (this.bombs < this.maxBombs) { this.bombs++; g.audio.rearm(); }
-          this.hp = Math.min(this.maxHp, this.hp + 6);
+          if (this.pad.carrier) this.hp = Math.min(this.maxHp, this.hp + 6);
+          if (this.bombs === this.maxBombs && this.flares === this.maxFlares && !this.pad.carrier && this.hp < this.maxHp) g.comms.say('control', 'Bombs loaded at the forward pad. No repair crew there, so watch your hull.', 0, 'rearmed', 20);
           if (this.bombs === this.maxBombs && this.hp >= this.maxHp) g.comms.say('control', ['Kestrel, you are rearmed and refuelled. Good hunting.', 'Ordnance loaded. You are clear to lift.', 'Deck crew reports all green, Kestrel.'], 0, 'rearmed', 20);
         }
       }
@@ -195,39 +221,41 @@ export class Player {
       }
     }
 
-    // landing on the carrier
-    if (this.state === 'flying' && this.onDeck && this.speed < 18 && Math.abs(thrust) < 0.1 && g.state === 'playing') {
-      this.state = 'landing';
+    // landing on the carrier or the forward pad
+    if (this.state === 'flying' && this.speed < 18 && Math.abs(thrust) < 0.1 && g.state === 'playing') {
+      const here = this.padHere();
+      if (here) { this.pad = here; this.state = 'landing'; }
     }
     if (this.state === 'landing') {
-      if (!this.onDeck) this.state = 'flying';
-      // glide onto the marked pad on the deck centreline, turning to face the bow, then settle
-      const pad = padPos();
-      const dx = wrapDelta(this.x, pad.x), dz = wrapDelta(this.z, pad.y), d = Math.hypot(dx, dz);
+      if (!(this.pad.carrier ? this.onDeck : this.onForwardPad)) this.state = 'flying';
+      // glide onto the marked pad (on the carrier: the deck centreline, facing the bow), then settle
+      const pad = this.livePad();
+      const dx = wrapDelta(this.x, pad.x), dz = wrapDelta(this.z, pad.z), d = Math.hypot(dx, dz);
       const k = Math.min(1, dt * 4), want = Math.min(55, d * 2.6);
       this.vx = lerp(this.vx, d > 0.01 ? (dx / d) * want : 0, k);
       this.vz = lerp(this.vz, d > 0.01 ? (dz / d) * want : 0, k);
-      this.heading = turnToward(this.heading, Math.PI, dt * 2.2);
+      if (pad.carrier) this.heading = turnToward(this.heading, Math.PI, dt * 2.2);
       if (d < 3) { this.x += dx * Math.min(1, dt * 6); this.z += dz * Math.min(1, dt * 6); }
       // hold height until over the pad so the rotor never cuts through deck gear
       const over = clamp(1 - (d - 4) / 20, 0, 1);
-      this.alt = Math.max(DECK_Y + 3, this.alt - dt * 18 * over);
+      this.alt = Math.max(pad.y + 3, this.alt - dt * 18 * over);
       // never sink into the island tower while gliding past it
       const ob = Math.max(this.carrierObstacle(this.x, this.z), this.carrierObstacle(this.x + this.vx * 0.5, this.z + this.vz * 0.5));
       if (ob > 0) this.alt = Math.max(this.alt, lerp(this.alt, ob + 12, Math.min(1, dt * 6)));
       if (inp && Math.abs(thrust) > 0.2) this.state = 'flying';
-      if (this.alt <= DECK_Y + 3.01) {
+      if (this.alt <= pad.y + 3.01) {
         this.state = 'landed';
-        const pd = padPos(); this.x = pd.x; this.z = pd.y; this.vx = this.vz = 0;
+        this.x = pad.x; this.z = pad.z; this.vx = this.vz = 0;
         if (g.state === 'playing') {
-          g.comms.ticker('Kestrel on deck — rearming', 'good');
+          g.comms.ticker(pad.carrier ? 'Kestrel on deck — rearming' : 'Kestrel down at the Palm Cay forward pad — rearming, no repairs', 'good');
           if (this.bombs < this.maxBombs) g.comms.say('control', ['Welcome back, Kestrel. Rearming now.', 'Good to see you, Kestrel. Deck crew is loading bombs.'], 0, 'land', 30);
         }
         g.onLanded();
       }
     } else if (this.state === 'flying' || this.state === 'auto') {
       // terrain following: climb over peaks automatically (the player never manages height)
-      const want = Math.max(ALT, this.terrainClearance() + 14);
+      const clear = this.terrainClearance() + 14;
+      const want = this.hoverLow > 0 ? lerp(Math.max(ALT, clear), Math.max(heightAt(this.x, this.z), 0) + 9, this.hoverLow) : Math.max(ALT, clear);
       this.alt = lerp(this.alt, want, dt * (want > this.alt ? 5 : 1.6));
     }
 
@@ -281,7 +309,7 @@ export class Player {
     // downwash on water
     const ground = heightAt(this.x, this.z);
     if (this.state !== 'landed' && Math.random() < dt * 12) {
-      if (ground < 0 && !this.onDeck) g.particles.wake(this.x + rand(-10, 10), this.z + rand(-10, 10), 2.4);
+      if (ground < 0 && !this.onDeck && !this.onForwardPad) g.particles.wake(this.x + rand(-10, 10), this.z + rand(-10, 10), 2.4);
     }
     // damage smoke
     if (this.hp < 45 && Math.random() < dt * (12 - this.hp / 5)) g.particles.smokePuff(this.x, this.alt + 2, this.z, 1.6, 0.9, 3, 1.5);
