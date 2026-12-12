@@ -1,6 +1,8 @@
-// Fully synthesized audio: sound effects + an adaptive, procedurally sequenced soundtrack.
+// Synthesized sound effects and the adaptive soundtrack: the in-game music is the recorded, stem-layered
+// "Hollow Chassis" (recorded-music.ts); menu and victory/defeat stingers use the procedural synth soundtrack.
 // All music below is original, composed in code.
 
+import { RecordedMusic } from './recorded-music';
 import { clamp } from './util';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -21,7 +23,7 @@ export class Audio {
   musicVol = 0.55;
   sfxVol = 0.8;
   muted = false;
-  music: Music | null = null;
+  music: MusicDirector | null = null;
   duck = 1;
 
   init() {
@@ -42,7 +44,7 @@ export class Audio {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.music = new Music(this);
+    this.music = new MusicDirector(this);
   }
 
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -549,3 +551,33 @@ class Music {
 }
 
 export function distVol(d: number, range = 900) { return clamp(1 - d / range, 0, 1) ** 1.5; }
+
+/** Routes themes: in-game and Leviathan alarm go to the recorded stems (alarm = all layers at full),
+ *  the rest to the synth soundtrack, which also covers the in-game theme until the stems are decoded. */
+class MusicDirector {
+  theme: Theme = 'none';
+  intensity = 0;
+  private synth: Music;
+  private rec: RecordedMusic;
+  constructor(a: Audio) {
+    this.synth = new Music(a);
+    this.rec = new RecordedMusic(a);
+    this.rec.load().then(() => { if (this.rec.ready) this.route(); });
+  }
+  private recorded(t: Theme) { return this.rec.ready && (t === 'game' || t === 'alarm'); }
+  private route() {
+    if (this.recorded(this.theme)) { this.synth.play('none'); this.rec.play('game'); }
+    else { this.rec.play('none'); this.synth.play(this.theme); }
+  }
+  play(theme: Theme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    this.route();
+  }
+  tick() {
+    this.synth.intensity = this.intensity;
+    this.rec.intensity = this.theme === 'alarm' ? 3 : this.intensity;
+    this.synth.tick();
+    this.rec.tick();
+  }
+}

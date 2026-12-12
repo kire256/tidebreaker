@@ -36,5 +36,5 @@ files are kept. The API key comes from `ELEVENLABS_API_KEY` or a proxy-injected 
 - `src/entities.ts` carrier, foundries, defenses, convoys, aircraft, dreadnought, civilians
 - `src/player.ts` gunship flight model (fixed altitude), weapons, landing/rearming
 - `src/game.ts` loop, combat, scoring, events, camera, intro/victory/defeat cinematics
-- `src/audio.ts` synthesized SFX and adaptive music; `src/comms.ts` voice-overs, subtitles, news ticker
+- `src/audio.ts` synthesized SFX, synth music and the music director; `src/recorded-music.ts` the in-game track "Hollow Chassis" (Tungsten Soldier, licensed) as drums / bass / synth stem layers that follow combat intensity; `src/comms.ts` voice-overs, subtitles, news ticker
 - `src/hud.ts` HUD and minimap; `src/ambient.ts` villagers, birds, cranes, lighthouses, trees
