@@ -13,6 +13,8 @@ export abstract class Entity {
   alive = true; remove = false;
   team: Side = 'enemy';
   air = false; ship = false; structure = false; bombOnly = false;
+  /** gun rounds pass over it (flat ground targets like the runway) */
+  noBullets = false;
   score = 100;
   label = '';
   kind = '';
@@ -476,6 +478,48 @@ export class Freighter extends Entity {
 // ----------------------------------------------------------------------------
 // Aircraft
 
+// ----------------------------------------------------------------------------
+// Ground launch: aircraft roll out of the Gullrest hangar, taxi to the runway threshold,
+// line up, accelerate down the strip and climb out. While on the ground they are ground
+// targets (bombs and guns both hit them). A cratered runway holds them at the threshold.
+
+type LaunchPhase = 'taxi' | 'lineup' | 'roll' | 'climb' | 'done';
+export class GroundLaunch {
+  phase: LaunchPhase = 'taxi';
+  wp = 0;
+  v = 0;
+  constructor(public path: THREE.Vector2[], public runwayHeading: number, public groundY: number, public taxiSpeed: number, public topSpeed: number, public rollLen: number) {}
+  get onGround() { return this.phase === 'taxi' || this.phase === 'lineup' || this.phase === 'roll'; }
+  /** moves e; returns true while the launch is still in progress */
+  step(e: Entity, dt: number, cruiseY: number, runwayOpen: boolean): boolean {
+    const gy = Math.max(this.groundY, heightAt(e.x, e.z) + 0.3);
+    if (this.phase === 'taxi') {
+      const t = this.path[this.wp];
+      const d = dist(e.x, e.z, t.x, t.y);
+      const last = this.wp === this.path.length - 1;
+      if (last && !runwayOpen && d < 30) { e.y = gy; e.sync(); return true; } // hold short of a cratered runway
+      e.heading = turnToward(e.heading, angleTo(e.x, e.z, t.x, t.y), dt * 2.5);
+      const sp = Math.min(this.taxiSpeed, d * 2 + 2);
+      e.x += Math.sin(e.heading) * sp * dt; e.z += Math.cos(e.heading) * sp * dt;
+      if (d < 3) { if (last) this.phase = 'lineup'; else this.wp++; }
+      e.y = gy;
+    } else if (this.phase === 'lineup') {
+      e.heading = turnToward(e.heading, this.runwayHeading, dt * 1.4);
+      e.y = gy;
+      if (Math.abs(wrapAngle(e.heading - this.runwayHeading)) < 0.02 && runwayOpen) { e.heading = this.runwayHeading; this.phase = 'roll'; }
+    } else if (this.phase === 'roll' || this.phase === 'climb') {
+      const acc = this.topSpeed * this.topSpeed / (2 * this.rollLen);
+      this.v = Math.min(this.topSpeed, this.v + acc * dt);
+      e.x += Math.sin(e.heading) * this.v * dt; e.z += Math.cos(e.heading) * this.v * dt;
+      if (this.phase === 'roll') { e.y = gy; if (this.v > this.topSpeed * 0.72) this.phase = 'climb'; }
+      else { e.y = Math.min(cruiseY, e.y + dt * (6 + this.v * 0.12)); if (this.v >= this.topSpeed && e.y > gy + 12) this.phase = 'done'; }
+      if (Math.random() < dt * 30) e.g.particles.trail(e.x - Math.sin(e.heading) * 9, e.y + 1, e.z - Math.cos(e.heading) * 9, 0xd8d8d8, 0.6 + this.v / this.topSpeed);
+    }
+    e.sync();
+    return this.phase !== 'done';
+  }
+}
+
 export class Jet extends Entity {
   speed = 128;
   cd = 2;
@@ -484,7 +528,8 @@ export class Jet extends Entity {
   bank = 0;
   home: THREE.Vector2;
   leaving = false;
-  constructor(g: Game, x: number, z: number, heading: number) {
+  launch: GroundLaunch | null = null;
+  constructor(g: Game, x: number, z: number, heading: number, launch: GroundLaunch | null = null) {
     super(g);
     this.kind = 'jet'; this.label = 'Interceptor';
     this.air = true;
@@ -494,8 +539,14 @@ export class Jet extends Entity {
     this.home = new THREE.Vector2(x, z);
     this.heading = heading;
     this.place(x, z, 8);
+    if (launch) { this.launch = launch; this.air = false; this.place(x, z, launch.groundY); }
   }
   update(dt: number) {
+    if (this.launch) {
+      if (this.launch.step(this, dt, ALT + 4, this.g.runwayOpen)) { this.air = !this.launch.onGround; return; }
+      this.launch = null; this.air = true;
+      this.g.comms.say('control', ['Bandit airborne out of Gullrest, Kestrel.', 'Enemy fighter inbound. Watch your six.', 'Radar shows a fighter climbing out of Gullrest.'], 1, 'jet', 25);
+    }
     this.lifeT += dt;
     const p = this.g.player;
     if (this.y < ALT + 4) this.y = Math.min(ALT + 4, this.y + dt * 16);
@@ -543,7 +594,8 @@ export class Bomber extends Entity {
   drops = 0;
   dropCd = 0;
   home: THREE.Vector2;
-  constructor(g: Game, x: number, z: number, public offset: number) {
+  launch: GroundLaunch | null = null;
+  constructor(g: Game, x: number, z: number, public offset: number, launch: GroundLaunch | null = null) {
     super(g);
     this.kind = 'bomber'; this.label = 'Heavy bomber';
     this.air = true;
@@ -553,8 +605,13 @@ export class Bomber extends Entity {
     this.home = new THREE.Vector2(x, z);
     this.place(x, z, 8);
     this.heading = wrapAngleTo(x, z, CARRIER_POS.x + offset, CARRIER_POS.z);
+    if (launch) { this.launch = launch; this.air = false; this.heading = 0; this.place(x, z, launch.groundY); }
   }
   update(dt: number) {
+    if (this.launch) {
+      if (this.launch.step(this, dt, 52, this.g.runwayOpen)) { this.air = !this.launch.onGround; return; }
+      this.launch = null; this.air = true;
+    }
     if (this.y < 52) this.y = Math.min(52, this.y + dt * 12);
     const cx = CARRIER_POS.x + this.offset, cz = CARRIER_POS.z;
     if (this.phase === 'inbound') {
@@ -761,6 +818,11 @@ export function makeAirstrip(island: Island) {
 export class Hangar extends Entity {
   runwayStart: THREE.Vector2;
   runwayHeading: number;
+  /** door -> apron -> runway threshold */
+  taxiPath: THREE.Vector2[];
+  groundY: number;
+  repairT = 0;
+  repairAnnounced = false;
   constructor(g: Game, island: Island) {
     super(g);
     this.kind = 'hangar'; this.label = 'Gullrest Airbase';
@@ -774,16 +836,110 @@ export class Hangar extends Entity {
     this.sync();
     this.runwayHeading = Math.PI + 0.15;
     this.runwayStart = new THREE.Vector2(island.x + 30 + Math.sin(0.15) * 120, island.z - 10 + Math.cos(0.15) * 120);
+    const t = taxiRoute(island);
+    this.taxiPath = t.path; this.groundY = t.y;
   }
   onHit() { this.g.particles.explosion(this.x + rand(-10, 10), this.y + 8, this.z + rand(-10, 10), 0.7); }
+  makeLaunch(taxiSpeed: number, topSpeed: number, rollLen: number) {
+    return new GroundLaunch(this.taxiPath.slice(1).map((p) => p.clone()), this.runwayHeading, this.groundY, taxiSpeed, topSpeed, rollLen);
+  }
+  get door() { return this.taxiPath[0]; }
   update(dt: number) {
-    if (!this.alive && Math.random() < dt * 5) this.g.particles.smokePuff(this.x + rand(-10, 10), this.y + 4, this.z + rand(-10, 10), 5, 0.9, 9, 4);
+    if (this.alive) return;
+    if (Math.random() < dt * 5 * Math.min(1, this.repairT / 30)) this.g.particles.smokePuff(this.x + rand(-10, 10), this.y + 4, this.z + rand(-10, 10), 5, 0.9, 9, 4);
+    if (this.g.state !== 'playing') return;
+    this.repairT -= dt;
+    if (!this.repairAnnounced && this.repairT < 45) {
+      this.repairAnnounced = true;
+      this.g.comms.ticker('Combine engineers rebuilding Gullrest airbase', 'alert');
+    }
+    if (this.repairT <= 0) {
+      this.alive = true; this.hp = this.maxHp; this.remove = false;
+      this.obj.clear();
+      this.obj.add(M.makeHangar());
+      this.g.comms.ticker('Gullrest airbase back in operation', 'alert');
+      this.g.comms.say('control', 'Heads up, Kestrel. Gullrest airbase is operational again. Expect fighters.', 1);
+    }
   }
   onDestroyed() {
+    this.repairT = 150 / this.g.diff.prod;
+    this.repairAnnounced = false;
     for (let i = 0; i < 4; i++) setTimeout(() => this.g.particles.explosion(this.x + rand(-14, 14), this.y + 6, this.z + rand(-14, 14), 2), i * 200);
     this.g.audio.explosion(2, this.g.vol(this.x, this.z));
     this.obj.clear();
     this.obj.add(M.makeRuin());
+  }
+}
+
+/** taxi route from the hangar door to the runway threshold, and the strip's surface height */
+export function taxiRoute(island: Island) {
+  const y = Math.max(heightAt(island.x + 30, island.z), 3) + 0.5;
+  const door = new THREE.Vector2(island.x - 40 + 22, island.z + 60);
+  const apron = new THREE.Vector2(island.x - 4, island.z + 60);
+  const threshold = new THREE.Vector2(island.x + 30 + Math.sin(0.15) * 118, island.z - 10 + Math.cos(0.15) * 118);
+  return { path: [door, apron, threshold], y };
+}
+
+/** The Gullrest strip: bombs crater it, which grounds new launches until crews fill the holes. */
+export class Runway extends Entity {
+  ux = Math.sin(0.15); uz = Math.cos(0.15);
+  craters = new THREE.Group();
+  quietT = 0;     // time since the last hit: light damage is patched after a while
+  repairT = 0;    // after it is closed
+  constructor(g: Game, island: Island) {
+    super(g);
+    this.kind = 'runway'; this.label = 'Gullrest runway';
+    this.structure = true; this.bombOnly = true; this.noBullets = true;
+    this.hp = this.maxHp = 60;
+    this.radius = 13; this.score = 600;
+    this.obj = new THREE.Group();
+    this.obj.add(this.craters);
+    this.place(island.x + 30, island.z - 10, Math.max(heightAt(island.x + 30, island.z), 3) + 0.55);
+  }
+  /** distance from the centre line segment */
+  private off(x: number, z: number) {
+    const dx = x - this.x, dz = z - this.z;
+    const t = clamp(dx * this.ux + dz * this.uz, -130, 130);
+    return dist(dx, dz, this.ux * t, this.uz * t);
+  }
+  hitTest(x: number, z: number, r: number) { return this.off(x, z) < this.radius + r; }
+  distTo(x: number, z: number) { return this.off(x, z); }
+  private crater(x: number, z: number) {
+    if (this.off(x, z) > this.radius + 2) return;
+    const c = M.makeCrater();
+    c.position.set(x - this.x, 0.12 + this.craters.children.length * 0.01, z - this.z);
+    c.rotation.y = rand(0, 6);
+    this.craters.add(c);
+  }
+  damage(amount: number, kind: 'bullet' | 'bomb' | 'blast', byPlayer = true) {
+    if (kind === 'bomb' && this.g.lastBlast) this.crater(this.g.lastBlast.x, this.g.lastBlast.y);
+    this.quietT = 0;
+    super.damage(amount, kind, byPlayer);
+  }
+  update(dt: number) {
+    if (this.g.state !== 'playing') return;
+    if (this.alive) {
+      // light damage gets patched if nobody bombs it for a while
+      this.quietT += dt;
+      if (this.hp < this.maxHp && this.quietT > 40) this.mend();
+      return;
+    }
+    if (Math.random() < dt * 3 && this.craters.children.length) {
+      const c = pick(this.craters.children);
+      this.g.particles.smokePuff(this.x + c.position.x, this.y + 1, this.z + c.position.z, 3, 0.9, 5, 2);
+    }
+    this.repairT -= dt;
+    if (this.repairT <= 0) {
+      this.mend();
+      this.alive = true; this.remove = false;
+      this.g.comms.ticker('Gullrest runway repaired: launches resume', 'alert');
+      this.g.comms.say('control', 'Gullrest runway is back in service. Expect fighters again.', 1);
+    }
+  }
+  private mend() { this.hp = this.maxHp; this.craters.clear(); }
+  onDestroyed() {
+    this.repairT = 50 / this.g.diff.prod;
+    this.g.audio.explosion(1.4, this.g.vol(this.x, this.z));
   }
 }
 

@@ -214,6 +214,17 @@ export function makeFactory(level: number) {
   return g;
 }
 
+export function makeCrater() {
+  const g = new THREE.Group();
+  const r = 4.5 + Math.random() * 2;
+  const pit = new THREE.Mesh(new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2), mat(0x171513));
+  g.add(pit);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(r, r + 2.2, 10).rotateX(-Math.PI / 2), mat(0x4a4038));
+  rim.position.y = 0.05; g.add(rim);
+  for (let i = 0; i < 4; i++) { const b = box(1 + Math.random() * 1.5, 0.6, 1 + Math.random() * 1.5, 0x55504a, (Math.random() - 0.5) * r * 2.4, 0.3, (Math.random() - 0.5) * r * 2.4); b.rotation.y = Math.random() * 3; g.add(b); }
+  return g;
+}
+
 export function makeRuin() {
   const g = new THREE.Group();
   g.add(box(34, 3, 24, 0x2a2624, 0, 0, 0));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MenuFlyby } from './flyby';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
 import { HUD } from './hud';
@@ -11,7 +12,7 @@ import { Player, padPos } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from './sim';
 import {
-  Entity, Carrier, Factory, Shipyard, Hangar, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
+  Entity, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
 import { setNightLevel, makeFishingBoat } from './models';
 import {
@@ -70,6 +71,13 @@ export class Game {
   carrier!: Carrier;
   shipyard!: Shipyard;
   hangar: Hangar | null = null;
+  runway: Runway | null = null;
+  flyby!: MenuFlyby;
+  /** where the latest bomb went off (runway craters) */
+  lastBlast: THREE.Vector2 | null = null;
+  /** aircraft can take off from Gullrest: hangar standing and runway not cratered shut */
+  get canLaunch() { return !!this.hangar?.alive && this.runwayOpen; }
+  get runwayOpen() { return !this.runway || this.runway.alive; }
   radar: RadarStation | null = null;
   factories: Factory[] = [];
   entities: Entity[] = [];
@@ -144,6 +152,7 @@ export class Game {
     this.bombRing.layers.set(1); dot.layers.set(1);
     this.bombRing.visible = false;
     this.scene.add(this.bombRing);
+    this.flyby = new MenuFlyby(this.scene);
     // pause when the app goes to the background (phone call, home button, tab switch)
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.togglePause(); });
     this.water.mesh.layers.set(1);
@@ -233,6 +242,17 @@ export class Game {
     }
     const gull = ISLANDS.find((i) => i.airfield)!;
     this.scene.add(makeAirstrip(gull));
+    // taxiway from the hangar door to the runway threshold
+    const tr = taxiRoute(gull);
+    for (let i = 0; i < tr.path.length - 1; i++) {
+      const a = tr.path[i], b = tr.path[i + 1], len = a.distanceTo(b);
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(12, 1, len + 12), new THREE.MeshStandardMaterial({ color: 0x45454a, roughness: 0.95 }));
+      tw.position.set((a.x + b.x) / 2, tr.y - 0.55, (a.y + b.y) / 2);
+      tw.rotation.y = Math.atan2(b.x - a.x, b.y - a.y);
+      tw.receiveShadow = true;
+      this.scene.add(tw);
+      addFootprint(a.x, a.y, 9, { bx: b.x, bz: b.y });
+    }
     // keep random placements off the runway and the hangar (runway: 260 long, centred at +30,-10, turned 0.15 rad)
     const rx = gull.x + 30, rz = gull.z - 10, ux = Math.sin(0.15) * 130, uz = Math.cos(0.15) * 130;
     addFootprint(rx - ux, rz - uz, 20, { bx: rx + ux, bz: rz + uz });
@@ -268,7 +288,7 @@ export class Game {
         this.shipyard = new Shipyard(this, c.x, c.y + 92);
         this.add(this.shipyard);
       }
-      if (isl.airfield) { this.hangar = new Hangar(this, isl); this.add(this.hangar); }
+      if (isl.airfield) { this.hangar = new Hangar(this, isl); this.add(this.hangar); this.runway = new Runway(this, isl); this.add(this.runway); }
       if (isl.radar) { this.radar = new RadarStation(this, isl); this.add(this.radar); }
       if (isl.village) {
         const cache = isl as any;
@@ -348,6 +368,7 @@ export class Game {
     this.rumble(0.5 * this.vol(x, z), 140);
     this.ambient.scare(x, z, 80);
     this.shake(0.5);
+    this.lastBlast = new THREE.Vector2(x, z);
     for (const e of this.entities) {
       if (!e.alive || e.air || e.team === 'friend') continue;
       if (e.hitTest(x, z, radius * 0.5)) e.damage(dmg, 'bomb', byPlayer);
@@ -459,7 +480,7 @@ export class Game {
             }
             if (p.dead) break;
             for (const e of this.entities) {
-              if (!e.alive || e.team === 'friend') continue;
+              if (!e.alive || e.team === 'friend' || e.noBullets) continue;
               if (e.hitTest(p.x, p.z, 1.5)) {
                 p.dead = true;
                 e.damage(p.dmg, 'bullet', true);
@@ -565,7 +586,12 @@ export class Game {
         this.ach.unlock('grounded');
         this.comms.ticker('GULLREST AIRBASE DESTROYED — Combine air power grounded', 'good');
         this.hud.bigMessage('AIRBASE DESTROYED', 'good');
-        this.comms.say('control', 'Gullrest airbase is out of action. No more fighters or bombers from there. Nice flying.', 1);
+        this.comms.say('control', 'Gullrest airbase is out of action. That grounds their fighters and bombers until they rebuild it. Nice flying.', 1);
+        break;
+      case 'runway':
+        this.hud.bigMessage('RUNWAY CRATERED', 'good', 3);
+        this.comms.ticker('GULLREST RUNWAY CRATERED: no launches until it is repaired', 'good');
+        this.comms.say('control', 'Runway is cratered! Nothing takes off from Gullrest until they fill those holes.', 1);
         break;
       case 'radar':
         this.ach.unlock('lights_out');
@@ -906,10 +932,9 @@ export class Game {
 
   private updateCamera(dt: number) {
     const p = this.player;
+    if (this.state !== 'menu') this.flyby.hide();
     if (this.state === 'menu') {
-      const a = this.clock * 0.05;
-      this.camPos.set(Math.sin(a) * 1000, 520, 150 + Math.cos(a) * 1000);
-      this.camTarget.set(0, 0, 150);
+      this.flyby.update(dt, this.clock, this.camPos, this.camTarget);
     } else if (this.state === 'playing' || this.state === 'paused') {
       const lead = 0.55;
       const tx = p.x + p.vx * lead, tz = p.z + p.vz * lead;

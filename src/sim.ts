@@ -15,6 +15,7 @@ export class BaySim {
   freighterT = 8;
   buildT = 3;
   jetT = 70;
+  queue: { t: number; run: () => void }[] = [];
   bomberT: number;
   bomberWarned = false;
   bombersActive = false;
@@ -70,34 +71,36 @@ export class BaySim {
       this.buildT = 3.5 / d.prod;
       for (const f of alive) this.tryBuild(f);
     }
-    // air power
-    if (g.hangar?.alive && g.state === 'playing') {
-      this.jetT -= dt * (1 + this.alert * 0.08) * (g.radar?.alive ? 1.3 : 1);
+    // air power: aircraft taxi out of the Gullrest hangar and take off; a dead hangar or a
+    // cratered runway grounds them (the timers wait), and both get repaired over time
+    if (g.hangar && g.state === 'playing') {
+      const h = g.hangar;
+      if (h.alive) this.jetT -= dt * (1 + this.alert * 0.08) * (g.radar?.alive ? 1.3 : 1);
       const jets = g.entities.filter((e) => e.kind === 'jet' && e.alive).length;
       const maxJets = clamp(1 + Math.floor(g.time / 150) + (this.alert > 6 ? 1 : 0), 1, d.maxJets);
-      if (this.jetT <= 0 && jets < maxJets && g.player.targetable) {
+      if (this.jetT <= 0 && jets < maxJets && g.player.targetable && g.canLaunch) {
         this.jetT = rand(22, 38);
-        const h = g.hangar;
-        g.add(new Jet(g, h.runwayStart.x, h.runwayStart.y, h.runwayHeading));
-        g.comms.ticker('Interceptor scrambled from Gullrest', 'alert');
-        g.comms.say('control', ['Bandit airborne out of Gullrest, Kestrel.', 'Enemy fighter inbound. Watch your six.', 'Radar shows a fighter climbing out of Gullrest.'], 1, 'jet', 25);
+        g.add(new Jet(g, h.door.x, h.door.y, Math.PI / 2, h.makeLaunch(16, 128, 170)));
+        g.comms.ticker('Interceptor taxiing out at Gullrest', 'alert');
       }
-      this.bomberT -= dt;
+      if (h.alive) this.bomberT -= dt;
       if (!this.bomberWarned && this.bomberT < 25) {
         this.bomberWarned = true;
         g.comms.ticker('INTERCEPT: Combine bomber wing fuelling at Gullrest', 'alert');
         g.comms.say('control', 'Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us.', 2);
       }
-      if (this.bomberT <= 0) {
+      if (this.bomberT <= 0 && g.canLaunch) {
         this.bomberT = rand(65, 90) / d.prod;
         this.bomberWarned = this.bomberT > 25 ? false : true;
         const n = clamp(1 + Math.floor((g.time - d.bomberStart) / 200), 1, 3);
-        const h = g.hangar;
-        for (let i = 0; i < n; i++) g.add(new Bomber(g, h.runwayStart.x + i * 30, h.runwayStart.y + i * 20, (i - (n - 1) / 2) * 30));
-        g.comms.ticker(`${n} bomber${n > 1 ? 's' : ''} inbound to the Meridian!`, 'alert');
+        for (let i = 0; i < n; i++) this.queue.push({ t: i * 8, run: () => g.add(new Bomber(g, h.door.x, h.door.y, (i - (n - 1) / 2) * 30, h.makeLaunch(11, 52, 150))) });
+        g.comms.ticker(`${n} bomber${n > 1 ? 's' : ''} taking off for the Meridian!`, 'alert');
         g.comms.say('control', n > 1 ? 'Bomber formation inbound on the Meridian! Intercept, Kestrel!' : 'Bomber inbound on the Meridian! Take it down!', 2);
         g.audio.warn();
       }
+      // later aircraft of a formation roll out one after another
+      for (const q of this.queue) q.t -= dt;
+      while (this.queue.length && this.queue[0].t <= 0 && h.alive) this.queue.shift()!.run();
     }
   }
 

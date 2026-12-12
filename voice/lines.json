@@ -1,8 +1,33 @@
 [
  {
+  "id": "3f5943cf",
+  "speaker": "control",
+  "text": "Bandit airborne out of Gullrest, Kestrel."
+ },
+ {
+  "id": "fea7e0b4",
+  "speaker": "control",
+  "text": "Enemy fighter inbound. Watch your six."
+ },
+ {
+  "id": "1fb9eae2",
+  "speaker": "control",
+  "text": "Radar shows a fighter climbing out of Gullrest."
+ },
+ {
   "id": "45dd082d",
   "speaker": "control",
   "text": "The Leviathan is in gun range! We are taking fire, Kestrel!"
+ },
+ {
+  "id": "6dc02b3c",
+  "speaker": "control",
+  "text": "Heads up, Kestrel. Gullrest airbase is operational again. Expect fighters."
+ },
+ {
+  "id": "c6e7e87e",
+  "speaker": "control",
+  "text": "Gullrest runway is back in service. Expect fighters again."
  },
  {
   "id": "26f3a9bb",
@@ -60,9 +85,14 @@
   "text": "This changes nothing. The drydock is already laying a new keel."
  },
  {
-  "id": "46b91113",
+  "id": "25c05602",
   "speaker": "control",
-  "text": "Gullrest airbase is out of action. No more fighters or bombers from there. Nice flying."
+  "text": "Gullrest airbase is out of action. That grounds their fighters and bombers until they rebuild it. Nice flying."
+ },
+ {
+  "id": "eb3138c6",
+  "speaker": "control",
+  "text": "Runway is cratered! Nothing takes off from Gullrest until they fill those holes."
  },
  {
   "id": "89e92e72",
@@ -273,21 +303,6 @@
   "id": "0f39a6ca",
   "speaker": "pilot",
   "text": "I'm going in! Mayday!"
- },
- {
-  "id": "3f5943cf",
-  "speaker": "control",
-  "text": "Bandit airborne out of Gullrest, Kestrel."
- },
- {
-  "id": "fea7e0b4",
-  "speaker": "control",
-  "text": "Enemy fighter inbound. Watch your six."
- },
- {
-  "id": "1fb9eae2",
-  "speaker": "control",
-  "text": "Radar shows a fighter climbing out of Gullrest."
  },
  {
   "id": "4e16224b",

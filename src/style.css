@@ -91,6 +91,9 @@ body.intro #skip-hint { opacity: 1; }
 .gp-focus { outline: 3px solid #4af0ff !important; outline-offset: 3px; border-radius: 8px; }
 #pause .menu-inner button { display: block; margin: 8px auto; }
 #menu, #play, #howto { background: radial-gradient(ellipse at center, rgba(5,15,25,0.35), rgba(3,8,14,0.8)); }
+/* title screen: panel on the left, the gunship flyby plays on the right */
+#menu { background: linear-gradient(90deg, rgba(3,8,14,0.7) 0%, rgba(3,8,14,0.35) 45%, rgba(3,8,14,0) 75%); justify-content: flex-start; padding-left: clamp(16px, 6vw, 90px); }
+@media (max-aspect-ratio: 1/1) { #menu { justify-content: center; padding-left: 0; background: rgba(3,8,14,0.45); } }
 #pause { background: rgba(3, 8, 14, 0.6); }
 #debrief { background: rgba(3, 8, 14, 0.55); align-items: flex-start; padding-top: 6vh; overflow: auto; }
 .menu-inner { width: min(720px, 92vw); background: rgba(8, 20, 32, 0.82); border: 1px solid rgba(160, 210, 240, 0.25); border-radius: 14px; padding: 28px 34px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); text-align: center; }
