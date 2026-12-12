@@ -33,6 +33,17 @@ interface Playing {
   scheduled: boolean;
 }
 
+/** inlined builds carry the mp3s as data: URLs; decode them directly, since sandboxed hosts (like the
+ *  artifact viewer) can block fetch() of data: URLs. Served builds fetch the file. */
+async function bytesOf(url: string): Promise<ArrayBuffer> {
+  const m = /^data:[^,]*;base64,/.exec(url);
+  if (!m) return (await fetch(url)).arrayBuffer();
+  const bin = atob(url.slice(m[0].length));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
 export class RecordedMusic {
   ready = false;
   failed = false;
@@ -47,7 +58,7 @@ export class RecordedMusic {
     try {
       for (const [theme, tr] of Object.entries(TRACKS)) {
         for (const [layer, url] of Object.entries(tr.layers)) {
-          const data = await (await fetch(url)).arrayBuffer();
+          const data = await bytesOf(url);
           this.buffers[`${theme}:${layer}`] = await ctx.decodeAudioData(data);
         }
       }
