@@ -15,7 +15,7 @@ import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from
 import {
   Entity, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
-import { setNightLevel, makeFishingBoat, makeHelipad } from './models';
+import { setNightLevel, makeFishingBoat, makeHelipad, makePerson, mat } from './models';
 import {
   ISLANDS, buildTerrain, addFootprint, clearDynamicFootprints, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
 } from './world';
@@ -74,6 +74,8 @@ export class Game {
   hangar: Hangar | null = null;
   runway: Runway | null = null;
   carrierSunk = false;
+  /** carrier-lost victory set dressing on Palm Cay (survivors, lifeboats, bonfires) */
+  vigil: { group: THREE.Group; fires: THREE.Vector3[]; crew: THREE.Object3D[] } | null = null;
   rescue = new Rescue(this);
   flyby!: MenuFlyby;
   /** where the latest bomb went off (runway craters) */
@@ -285,6 +287,7 @@ export class Game {
     this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
     this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
     this.carrierSunk = false;
+    if (this.vigil) { this.vigil.group.removeFromParent(); this.vigil = null; }
     this.carrier = new Carrier(this);
     this.add(this.carrier);
     this.rescue.setup();
@@ -723,6 +726,7 @@ export class Game {
     if (s.civilians === 0) a.unlock('clean_hands');
     if (this.time < 20 * 60) a.unlock('blitz');
     if (!s.sailed && !this.sim.battleship) a.unlock('stillborn');
+    if (this.carrierSunk) a.unlock('against_the_tide');
     this.state = 'victory';
     this.cine = { t: 0, phase: 0, kind: 'victory', landedAt: -1, fw: 0, flotilla: [] };
     this.timeScale = 0.3;
@@ -782,7 +786,9 @@ export class Game {
     const row = (k: string, v: string | number) => `<tr><td>${k}</td><td>${v}</td></tr>`;
     el.querySelector('.db-title')!.textContent = victory ? 'OPERATION TIDEBREAKER — VICTORY' : 'OPERATION TIDEBREAKER — FAILED';
     el.querySelector('.db-sub')!.textContent = victory
-      ? 'The foundries are silent. Fishing boats are back on the water, and for the first time in two years the Reach sleeps without the glow of the furnaces.'
+      ? (this.carrierSunk
+        ? 'The foundries are silent and the Reach is free, but the Meridian did not come home. Tonight her crew watches the fireworks from the beach at Palm Cay, and the islanders keep the fires burning for her.'
+        : 'The foundries are silent. Fishing boats are back on the water, and for the first time in two years the Reach sleeps without the glow of the furnaces.')
       : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.';
     el.querySelector('.db-stats')!.innerHTML = `<table>
       ${row('Mission time', fmtTime(this.time))}
@@ -1055,9 +1061,15 @@ export class Game {
         this.audio.music?.play('victory');
         document.body.classList.add('cinematic');
         this.hud.show(false);
-        if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
-        else this.comms.say('control', 'Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!', 2);
-        this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
+        if (this.carrierSunk) {
+          this.comms.say('control', 'Kestrel, Control here, broadcasting from the lifeboats. Every foundry is confirmed destroyed. The Combine is broken.', 2);
+          this.comms.say('pilot', 'Copy that, Control. Kestrel coming home to Palm Cay.', 1);
+          this.buildVigil();
+        } else {
+          if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
+          else this.comms.say('control', 'Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!', 2);
+          this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
+        }
         this.env.frozen = true;
         p.autoTarget = this.homePad();
         if (p.state === 'dead' || p.state === 'crashing') { p.respawn(); c.landedAt = c.t; }
@@ -1089,25 +1101,37 @@ export class Game {
       return;
     }
     const since = c.t - c.landedAt;
+    const sunk = this.carrierSunk;
+    const cx = sunk ? FORWARD_PAD.x : CARRIER_POS.x, cz = sunk ? FORWARD_PAD.z : CARRIER_POS.z;
     if (c.phase === 1) {
       c.phase = 2;
-      for (const cr of this.carrier.crew) cr.userData.cheer = true;
-      this.comms.say('admiral', 'This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight.', 2);
-      this.comms.ticker('Islanders light bonfires on every beach of the Reach', 'good');
-      this.comms.ticker('Fishing fleet sets out to greet the Meridian', 'good');
-      // fishing flotilla sails out to the carrier
+      if (sunk) {
+        if (this.vigil) for (const cr of this.vigil.crew) cr.userData.cheer = true;
+        this.comms.say('admiral', 'This is Admiral Halvorsen. The Meridian did not come home tonight, but she bought the Reach its freedom. Kestrel, every sailor who served aboard her is proud of you.', 2);
+        this.comms.say('control', 'All Meridian crew accounted for on Palm Cay. Light the fires, people. We are going home.', 1);
+        this.comms.ticker('Meridian survivors gather on the beach at Palm Cay', 'good');
+        this.comms.ticker('Bonfires lit along the shore in honour of the Meridian', 'good');
+        this.comms.ticker('Fishing fleet sails out to Palm Cay', 'good');
+      } else {
+        for (const cr of this.carrier.crew) cr.userData.cheer = true;
+        this.comms.say('admiral', 'This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight.', 2);
+        this.comms.ticker('Islanders light bonfires on every beach of the Reach', 'good');
+        this.comms.ticker('Fishing fleet sets out to greet the Meridian', 'good');
+      }
+      // fishing flotilla sails out to the carrier (or circles Palm Cay)
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const b = new FishingBoat(this, CARRIER_POS.x + Math.cos(a) * 160, CARRIER_POS.z + Math.sin(a) * 200);
-        b.ax = CARRIER_POS.x; b.az = CARRIER_POS.z; b.r = rand(110, 170); b.ang = a; b.speedA = 0.1; b.follow = true;
+        const b = new FishingBoat(this, cx + Math.cos(a) * 160, cz + Math.sin(a) * 200);
+        b.ax = cx; b.az = cz; b.r = sunk ? rand(140, 200) : rand(110, 170); b.ang = a; b.speedA = sunk ? 0.06 : 0.1; b.follow = !sunk;
         this.add(b);
       }
     }
+    if (sunk && this.vigil) this.updateVigil(dt);
     // fireworks
     c.fw -= dt;
     if (c.fw <= 0 && since < 60) {
       c.fw = rand(0.35, 0.9);
-      const x = CARRIER_POS.x + rand(-80, 80), z = CARRIER_POS.z + rand(-140, 140), y = rand(90, 150);
+      const x = cx + rand(-80, 80), z = cz + rand(-(sunk ? 80 : 140), sunk ? 80 : 140), y = rand(90, 150);
       this.particles.firework(x, y, z);
       this.audio.firework(0.8);
     }
@@ -1118,6 +1142,64 @@ export class Game {
     this.camTarget.lerp(new THREE.Vector3(home.x, 40, home.y), dt * 1.2);
     this.camPos.lerp(new THREE.Vector3(home.x + Math.sin(a) * r, 60 + Math.sin(since * 0.2) * 20, home.y + Math.cos(a) * r), dt * 1.2);
     if (since > 16 && c.phase === 2) { c.phase = 3; this.debrief(true); }
+  }
+
+  /** survivors of the Meridian on the Palm Cay beach: lifeboats, crew and bonfires around the forward pad */
+  private buildVigil() {
+    if (this.vigil) this.vigil.group.removeFromParent();
+    const group = new THREE.Group(), fires: THREE.Vector3[] = [], crew: THREE.Object3D[] = [];
+    const cay = ISLANDS.find((i) => i.name === 'Palm Cay')!;
+    const shore = (a: number) => { // walk out from the centre to the waterline
+      let r = 10;
+      while (r < cay.r * 1.6 && heightAt(cay.x + Math.cos(a) * r, cay.z + Math.sin(a) * r) > 0.4) r += 2;
+      return r;
+    };
+    // three lifeboats pulled up on the sand, bows inland
+    for (const a of [0.5, 1.0, 1.5]) {
+      const r = shore(a) - 3, x = cay.x + Math.cos(a) * r, z = cay.z + Math.sin(a) * r;
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(4, 1.8, 10), mat(0xff6a1a)); hull.position.y = 0.9; boat.add(hull);
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 6), mat(0xf2f2f2)); cover.position.y = 2.2; boat.add(cover);
+      boat.position.set(x, Math.max(heightAt(x, z), 0) + 0.2, z); boat.rotation.y = Math.PI / 2 - a; boat.rotation.z = 0.12;
+      group.add(boat);
+    }
+    // bonfires along the beach
+    for (let i = 0; i < 6; i++) {
+      const a = 0.2 + i * 0.45, r = shore(a) - 9, x = cay.x + Math.cos(a) * r, z = cay.z + Math.sin(a) * r, y = Math.max(heightAt(x, z), 0);
+      const logs = new THREE.Mesh(new THREE.ConeGeometry(2, 2.4, 6), mat(0x5a3a1e)); logs.position.set(x, y + 1.2, z); group.add(logs);
+      const glow = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3, 6), mat(0xffa030, { emissive: 0xff7a10, basic: true })); glow.position.set(x, y + 2.6, z); group.add(glow);
+      fires.push(new THREE.Vector3(x, y + 2.5, z));
+    }
+    // Meridian crew in navy and whites, gathered round the pad
+    for (let i = 0; i < 22; i++) {
+      const a = rand(-0.3, 2.2), r = rand(19, 34);
+      const x = FORWARD_PAD.x + Math.cos(a) * r, z = FORWARD_PAD.z + Math.sin(a) * r;
+      if (heightAt(x, z) < 0.3) continue;
+      const m = makePerson(i % 3 ? 0x1f3a5f : 0xecf0f1);
+      const y = Math.max(heightAt(x, z), 0);
+      m.position.set(x, y, z); m.scale.setScalar(1.4);
+      m.userData = { y, phase: rand(0, 6), cheer: false };
+      m.rotation.y = angleTo(x, z, FORWARD_PAD.x, FORWARD_PAD.z);
+      group.add(m); crew.push(m);
+    }
+    this.scene.add(group);
+    this.vigil = { group, fires, crew };
+  }
+
+  private updateVigil(dt: number) {
+    const v = this.vigil!;
+    for (const f of v.fires) {
+      if (Math.random() < dt * 6) this.particles.fire(f.x + rand(-0.6, 0.6), f.y, f.z + rand(-0.6, 0.6), 1.6);
+      if (Math.random() < dt * 1.5) this.particles.smokePuff(f.x, f.y + 3, f.z, 3, 0.6, 10, 4);
+    }
+    const p = this.player;
+    for (const m of v.crew) {
+      const u = m.userData;
+      if (!u.cheer) continue;
+      u.phase += dt * 8;
+      m.position.y = u.y + Math.abs(Math.sin(u.phase)) * 1.5;
+      m.rotation.y = angleTo(m.position.x, m.position.z, p.x, p.z);
+    }
   }
 
   private defeatCine(dt: number) {

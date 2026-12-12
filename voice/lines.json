@@ -170,6 +170,16 @@
   "text": "New bird is fuelled and ready. Try to bring this one back."
  },
  {
+  "id": "8bd298b9",
+  "speaker": "control",
+  "text": "Kestrel, Control here, broadcasting from the lifeboats. Every foundry is confirmed destroyed. The Combine is broken."
+ },
+ {
+  "id": "f8a400b0",
+  "speaker": "pilot",
+  "text": "Copy that, Control. Kestrel coming home to Palm Cay."
+ },
+ {
   "id": "63252783",
   "speaker": "control",
   "text": "Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!"
@@ -183,6 +193,16 @@
   "id": "0ae9e508",
   "speaker": "pilot",
   "text": "Copy that, Meridian. Kestrel coming home."
+ },
+ {
+  "id": "46b9e909",
+  "speaker": "admiral",
+  "text": "This is Admiral Halvorsen. The Meridian did not come home tonight, but she bought the Reach its freedom. Kestrel, every sailor who served aboard her is proud of you."
+ },
+ {
+  "id": "121a4f8e",
+  "speaker": "control",
+  "text": "All Meridian crew accounted for on Palm Cay. Light the fires, people. We are going home."
  },
  {
   "id": "3a281b2f",

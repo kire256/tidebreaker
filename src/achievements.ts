@@ -11,6 +11,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'tidebreaker', name: 'Tidebreaker', desc: 'Win Operation Cinder Reach: destroy all six foundries.', icon: '★' },
   { id: 'ember_tide', name: 'Ember Tide', desc: 'Win Operation Ember Tide: destroy all eight foundries.', icon: '☀' },
   { id: 'iron_crown', name: 'Iron Crown', desc: 'Win Operation Iron Crown: destroy all ten foundries.', icon: '♔' },
+  { id: 'against_the_tide', name: 'Against the Tide', desc: 'Win an operation after the Meridian has been sunk.', icon: '🔥' },
   { id: 'veteran_win', name: 'Veteran of the Reach', desc: 'Win on Veteran or Ace.', icon: '✪' },
   { id: 'ace_win', name: 'Ace of the Reach', desc: 'Win on Ace.', icon: '♛' },
   { id: 'not_a_scratch', name: 'Not a Scratch', desc: 'Win without losing a gunship.', icon: '♥' },
