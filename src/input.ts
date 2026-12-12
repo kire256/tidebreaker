@@ -10,6 +10,8 @@ export class Input {
   // gamepad state
   gpFire = false; gpX = 0; gpY = 0; gpAx = 0; gpAy = 0;
   gamepadActive = false;
+  /** the gamepad was the last device used (keyboard, mouse or touch clears it) */
+  usingPad = false;
   private gpPrev: Record<number, boolean> = {};
   // touch state
   touchActive = false;
@@ -26,7 +28,9 @@ export class Input {
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
       this.stickIdle = 999;
+      this.usingPad = false;
     });
+    window.addEventListener('pointerdown', () => { this.usingPad = false; });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => { this.keys.clear(); this.releaseTouch(); });
     window.addEventListener('gamepadconnected', () => this.onGamepadChange?.(true));
@@ -109,7 +113,7 @@ export class Input {
     let pads: (Gamepad | null)[] = [];
     try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { pads = []; }
     const p = pads.find((x) => x);
-    if (!p) { this.gpX = this.gpY = this.gpAx = this.gpAy = 0; this.gpFire = false; this.gamepadActive = false; return; }
+    if (!p) { this.gpX = this.gpY = this.gpAx = this.gpAy = 0; this.gpFire = false; this.gamepadActive = false; this.usingPad = false; return; }
     const dz = (x: number, y: number): [number, number] => (Math.hypot(x, y) < 0.2 ? [0, 0] : [x, y]);
     const [lx, ly] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0);
     const [rx, ry] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
@@ -117,9 +121,10 @@ export class Input {
     const dpy = (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0);
     this.gpX = lx || dpx; this.gpY = ly || dpy;
     this.gpAx = rx; this.gpAy = ry;
-    if (this.gpX || this.gpY || this.gpAx || this.gpAy) { this.stickIdle = 0; this.gamepadActive = true; }
+    if (this.gpX || this.gpY || this.gpAx || this.gpAy) { this.stickIdle = 0; this.gamepadActive = true; this.usingPad = true; }
     // A / RT / RB fire; B bomb; LB, LT flares; X, L3 turbo; Start pause; Y camera
     this.gpFire = !!(p.buttons[0]?.pressed || p.buttons[7]?.pressed || p.buttons[5]?.pressed);
+    if (p.buttons.some((b, i) => i < 17 && b?.pressed)) this.usingPad = true;
     const edges: [number, string[]][] = [[1, ['KeyB']], [2, ['KeyE']], [10, ['KeyE']], [6, ['KeyF']], [4, ['KeyF']], [9, ['KeyP', 'GamepadStart']], [3, ['KeyC']], [0, ['GamepadA']]];
     for (const [b, codes] of edges) {
       const now = !!p.buttons[b]?.pressed;

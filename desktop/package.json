@@ -1,0 +1,30 @@
+{
+  "name": "tidebreaker-desktop",
+  "productName": "Tidebreaker",
+  "version": "1.0.0",
+  "description": "Tidebreaker: Raid on the Cinder Reach",
+  "author": "kire256",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-app": "node prepare.cjs",
+    "start": "node prepare.cjs && electron .",
+    "dist:win": "node prepare.cjs && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.kire256.tidebreaker",
+    "productName": "Tidebreaker",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.cjs", "preload.cjs", "app/**"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Tidebreaker-Setup-${version}.${ext}" },
+    "portable": { "artifactName": "Tidebreaker-Portable-${version}.${ext}" }
+  }
+}

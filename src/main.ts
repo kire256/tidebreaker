@@ -1,5 +1,6 @@
 import { Game } from './game';
 import { DebugPanel } from './debug';
+import { setupDisplay } from './display';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
@@ -19,6 +20,7 @@ function syncMenu() {
   ($('opt-sfx') as HTMLInputElement).value = String(game.settings.sfx);
   ($('opt-shake') as HTMLInputElement).checked = game.settings.shake;
   ($('opt-vibe') as HTMLInputElement).checked = game.settings.vibration;
+  ($('opt-padguide') as HTMLInputElement).checked = game.settings.padGuide;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
@@ -108,6 +110,7 @@ const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => vo
 onSlider('opt-music', 'music');
 onSlider('opt-voicevol', 'voice', () => { if (game.settings.voice > 0.001) game.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 3, 'preview', 4); });
 onSlider('opt-sfx', 'sfx', () => game.audio.gun(1));
+$('opt-padguide').addEventListener('change', (e) => { game.settings.padGuide = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 $('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
 $('opt-quality').addEventListener('change', (e) => { game.settings.quality = (e.target as HTMLSelectElement).value as any; if (game.settings.quality === 'auto') game.qualityLevel = 2; game.applyQuality(); game.saveSettings(); });
 $('opt-shake').addEventListener('change', (e) => { game.settings.shake = (e.target as HTMLInputElement).checked; game.saveSettings(); });
@@ -137,6 +140,7 @@ function closeAch() { achEl.classList.remove('show'); syncMenu(); menu.classList
 $('btn-ach').addEventListener('click', openAch);
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
+setupDisplay(game);
 const debugPanel = new DebugPanel(game, () => nav.reset());
 $('btn-pause-debug').addEventListener('click', () => { debugPanel.open(); nav.reset(); });
 $('btn-options-back').addEventListener('click', closeOptions);

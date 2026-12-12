@@ -33,6 +33,16 @@
     <div id="missile-warn">MISSILE</div>
     <div id="rtb-arrow">➤<span>MERIDIAN</span></div>
     <div id="vignette"></div>
+    <div id="pad-guide">
+      <div><i class="st">L</i><span>Fly</span></div>
+      <div><i class="st">R</i><span>Aim</span></div>
+      <div><i class="a">A</i><b>/</b><i class="tr">RT</i><span>Fire</span></div>
+      <div><i class="b">B</i><span>Bomb</span></div>
+      <div><i class="tr">LB</i><b>/</b><i class="tr">LT</i><span>Flares</span></div>
+      <div><i class="x">X</i><b>/</b><i class="st">L3</i><span>Turbo</span></div>
+      <div><i class="y">Y</i><span>Camera</span></div>
+      <div><i class="tr">☰</i><span>Pause</span></div>
+    </div>
   </div>
   <div id="floats"></div>
   <div id="bigmsg"></div>
@@ -113,6 +123,13 @@
       <label class="slider">Sound effects <input type="range" id="opt-sfx" min="0" max="1" step="0.05" /><span class="val" id="val-sfx"></span></label>
       <label class="check">Screen shake <input type="checkbox" id="opt-shake" /></label>
       <label class="check">Vibration <input type="checkbox" id="opt-vibe" /></label>
+      <label class="check">Controller button guide <input type="checkbox" id="opt-padguide" /></label>
+      <label class="select">Display
+        <select id="opt-window"><option value="windowed">Windowed</option><option value="fullscreen">Fullscreen</option><option value="borderless">Borderless fullscreen</option></select>
+      </label>
+      <label class="select">HUD width (for ultrawide screens)
+        <select id="opt-hudw"><option value="full">Full screen width</option><option value="21:9">21:9 (default)</option><option value="16:9">16:9</option></select>
+      </label>
       <label class="select">Graphics
         <select id="opt-quality"><option value="auto">Auto (adjusts to your device)</option><option value="high">High</option><option value="low">Low (faster, no shadows)</option></select>
       </label>

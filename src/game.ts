@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
 import type { Cheats } from './debug';
+import type { HudWidth } from './display';
 import { Rescue, Compound } from './rescue';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
@@ -36,6 +37,8 @@ export interface Settings {
   difficulty: string;
   camera: 'tactical' | 'chase';
   op: number;
+  hudWidth: HudWidth;
+  padGuide: boolean;
 }
 
 const FLAVOR = [
@@ -127,7 +130,7 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1 }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1, hudWidth: '21:9', padGuide: true }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const mobile = window.matchMedia?.('(pointer: coarse)').matches;
     this.mobile = !!mobile;

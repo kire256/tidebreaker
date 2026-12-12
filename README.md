@@ -38,3 +38,10 @@ files are kept. The API key comes from `ELEVENLABS_API_KEY` or a proxy-injected 
 - `src/game.ts` loop, combat, scoring, events, camera, intro/victory/defeat cinematics
 - `src/audio.ts` synthesized SFX and adaptive music; `src/comms.ts` voice-overs, subtitles, news ticker
 - `src/hud.ts` HUD and minimap; `src/ambient.ts` villagers, birds, cranes, lighthouses, trees
+
+## Windows desktop app
+
+`desktop/` wraps the single-file build in Electron. Display modes (Options > Display): Windowed, Fullscreen and Borderless fullscreen; Alt+Enter or F11 toggles fullscreen.
+
+- Run locally: `npm run build:single && cd desktop && npm install && npm start`
+- Windows installer and portable exe: `cd desktop && npm run dist:win` (or download them from the "Windows build" GitHub Actions run, under Artifacts)

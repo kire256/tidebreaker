@@ -9,6 +9,7 @@ const $ = (id: string) => document.getElementById(id)!;
 export class HUD {
   root = $('hud');
   mini = $('minimap') as HTMLCanvasElement;
+  padGuide = $('pad-guide');
   ctx = this.mini.getContext('2d')!;
   bg: HTMLCanvasElement;
   floats: { el: HTMLElement; pos: THREE.Vector3; t: number }[] = [];
@@ -87,6 +88,7 @@ export class HUD {
   }
 
   update(dt: number) {
+    this.padGuide.classList.toggle('show', this.g.input.usingPad && this.g.settings.padGuide);
     const g = this.g, p = g.player;
     // lives
     $('lives').innerHTML = '<span class="heli-ico"></span>'.repeat(Math.max(0, g.lives));

@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; fon
 .hidden { display: none !important; }
 
 /* ---------- HUD ---------- */
-#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud { position: fixed; inset: 0 var(--side, 0px); pointer-events: none; }
 .panel { position: absolute; background: rgba(8, 20, 32, 0.62); border: 1px solid rgba(160, 210, 240, 0.25); border-radius: 8px; padding: 8px 12px; backdrop-filter: blur(3px); font-size: 12px; letter-spacing: 0.06em; }
 .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
 .row.center { justify-content: center; }
@@ -92,7 +92,7 @@ body.intro #skip-hint { opacity: 1; }
 #pause .menu-inner button { display: block; margin: 8px auto; }
 #menu, #play, #howto { background: radial-gradient(ellipse at center, rgba(5,15,25,0.35), rgba(3,8,14,0.8)); }
 /* title screen: panel on the left, the gunship flyby plays on the right */
-#menu { background: linear-gradient(90deg, rgba(3,8,14,0.7) 0%, rgba(3,8,14,0.35) 45%, rgba(3,8,14,0) 75%); justify-content: flex-start; padding-left: clamp(16px, 6vw, 90px); }
+#menu { background: linear-gradient(90deg, rgba(3,8,14,0.7) 0%, rgba(3,8,14,0.35) 45%, rgba(3,8,14,0) 75%); justify-content: flex-start; padding-left: calc(var(--side, 0px) + clamp(16px, 6vw, 90px)); }
 @media (max-aspect-ratio: 1/1) { #menu { justify-content: center; padding-left: 0; background: rgba(3,8,14,0.45); } }
 #pause { background: rgba(3, 8, 14, 0.6); }
 #debrief { background: rgba(3, 8, 14, 0.55); align-items: flex-start; padding-top: 6vh; overflow: auto; }
@@ -305,3 +305,15 @@ body.touch .controls > div.kb-only { display: none; }
 @media (max-width: 900px), (max-height: 520px) { #debug { bottom: 26px; align-items: flex-start; padding-top: 8px; } #debug .menu-inner { max-height: calc(100vh - 44px); } }
 #debug-status { position: sticky; top: -1px; z-index: 1; padding: 6px 0; background: rgba(12, 22, 32, 0.96); }
 #btn-debug-back { position: sticky; bottom: 0; }
+
+/* controller button guide (lower left, while a gamepad is in use) */
+#pad-guide { position: absolute; left: 14px; bottom: 46px; display: none; flex-direction: column; gap: 4px; padding: 8px 12px 8px 10px; background: rgba(5, 12, 20, 0.55); border: 1px solid rgba(160, 210, 240, 0.2); border-radius: 8px; font-size: 12px; color: #cfe6f2; letter-spacing: 0.04em; }
+#pad-guide.show { display: flex; }
+#pad-guide div { display: flex; align-items: center; gap: 4px; }
+#pad-guide span { margin-left: 6px; }
+#pad-guide b { color: #6d8798; font-weight: 400; }
+#pad-guide i { font-style: normal; font-weight: 800; font-size: 10px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: #3b4a56; box-sizing: border-box; }
+#pad-guide i.a { background: #3c9a3c; } #pad-guide i.b { background: #c8382c; } #pad-guide i.x { background: #2f6fc8; } #pad-guide i.y { background: #c8a02a; color: #1a1a1a; }
+#pad-guide i.tr { border-radius: 5px; background: #4a5864; }
+#pad-guide i.st { background: #23303a; border: 2px solid #8fb3c8; }
+@media (max-width: 900px), (max-height: 520px) { #pad-guide { transform: scale(0.62); transform-origin: bottom left; left: 8px; bottom: 30px; } }
