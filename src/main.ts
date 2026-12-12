@@ -42,9 +42,29 @@ for (const b of diffBtns) b.addEventListener('click', () => { game.settings.diff
 // title screen -> submenus
 const playEl = $('play'), howtoEl = $('howto');
 function go(from: HTMLElement, to: HTMLElement) { syncMenu(); from.classList.remove('show'); to.classList.add('show'); nav.reset(); }
+// ---- menu music: start at once where the browser allows it, otherwise on the first tap, click or key ----
+const soundHint = document.createElement('div');
+soundHint.id = 'sound-hint';
+soundHint.textContent = 'Tap or press any key for sound';
+document.body.appendChild(soundHint);
+function startMenuMusic() {
+  game.audio.init(); game.audio.ctx?.resume(); game.audio.setMusicVol(game.settings.music);
+  if (game.state === 'menu') game.audio.music?.play('menu');
+  syncSoundHint();
+}
+function syncSoundHint() {
+  const running = game.audio.ctx?.state === 'running';
+  soundHint.classList.toggle('show', !running && game.state === 'menu');
+  if (running) for (const ev of UNLOCK_EVENTS) window.removeEventListener(ev, startMenuMusic, true);
+}
+const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'mousedown'];
+for (const ev of UNLOCK_EVENTS) window.addEventListener(ev, startMenuMusic, true);
+startMenuMusic();
+game.audio.ctx?.addEventListener('statechange', syncSoundHint);
+setTimeout(syncSoundHint, 600);
+
 $('btn-play').addEventListener('click', () => {
-  // first menu press unlocks audio: the main theme plays while choosing an operation
-  game.audio.init(); game.audio.ctx?.resume(); game.audio.setMusicVol(game.settings.music); game.audio.music?.play('menu');
+  startMenuMusic();
   go(menu, playEl);
 });
 $('btn-play-back').addEventListener('click', () => go(playEl, menu));
@@ -182,6 +202,7 @@ const nav = (() => {
     // edge-triggered buttons
     const edge = (b: number) => { const now = !!p?.buttons[b]?.pressed; const was = prev[b]; prev[b] = now; return now && !was; };
     const a = edge(0), b = edge(1), start = edge(9);
+    if (a || b || start) startMenuMusic();
     // held directions repeat
     const ax = p ? (p.axes[0] ?? 0) : 0, ay = p ? (p.axes[1] ?? 0) : 0;
     let dir = '';

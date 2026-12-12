@@ -279,3 +279,8 @@ body.touch .controls > div.kb-only { display: none; }
 .title-screen h1 { font-size: clamp(36px, 6vw, 54px); white-space: nowrap; padding-left: 0.18em; }
 #menu, #play, #howto, #options, #achievements, #debrief { bottom: 34px; }
 @media (max-width: 900px), (max-height: 520px) { #menu, #play, #howto, #options, #achievements, #debrief { bottom: 26px; } }
+
+/* shown on the title screen until the browser lets audio play */
+#sound-hint { position: fixed; right: 18px; bottom: 46px; z-index: 12; padding: 7px 14px; border-radius: 999px; background: rgba(8,20,32,0.75); border: 1px solid rgba(160,210,240,0.3); color: #cfe6f3; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+#sound-hint.show { opacity: 1; animation: hint-pulse 2.4s ease-in-out infinite; }
+@keyframes hint-pulse { 50% { opacity: 0.55; } }
