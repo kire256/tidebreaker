@@ -1,4 +1,5 @@
 import { Game } from './game';
+import { DebugPanel } from './debug';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
@@ -136,6 +137,8 @@ function closeAch() { achEl.classList.remove('show'); syncMenu(); menu.classList
 $('btn-ach').addEventListener('click', openAch);
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
+const debugPanel = new DebugPanel(game, () => nav.reset());
+$('btn-pause-debug').addEventListener('click', () => { debugPanel.open(); nav.reset(); });
 $('btn-options-back').addEventListener('click', closeOptions);
 
 $('btn-start').addEventListener('click', () => {
@@ -156,7 +159,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 // Up/down moves the highlight, left/right nudges sliders and dropdowns, A activates, B goes back.
 const nav = (() => {
   let idx = 0, cur: HTMLElement | null = null, prev: Record<number, boolean> = {}, repeatT = 0, lastDir = '';
-  const overlays = ['achievements', 'options', 'pause', 'debrief', 'play', 'howto', 'menu'];
+  const overlays = ['achievements', 'options', 'debug', 'pause', 'debrief', 'play', 'howto', 'menu'];
   const visible = () => overlays.map((id) => $(id)).find((el) => el.classList.contains('show')) ?? null;
   const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
     .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
@@ -186,6 +189,7 @@ const nav = (() => {
       else if (el instanceof HTMLButtonElement) el.click();
     } else if (dir === 'b') {
       if (root.id === 'options') closeOptions();
+      else if (root.id === 'debug') debugPanel.close();
       else if (root.id === 'achievements') closeAch();
       else if (root.id === 'play') go(playEl, menu);
       else if (root.id === 'howto') go(howtoEl, menu);
@@ -219,7 +223,8 @@ const nav = (() => {
       if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }
     } else { lastDir = ''; repeatT = 0; }
     if (a && cur) act('a', root);
-    if (b || ((root.id === 'options' || root.id === 'achievements' || root.id === 'play' || root.id === 'howto') && keys.hit('Escape'))) act('b', root);
+    if (b || ((root.id === 'options' || root.id === 'debug' || root.id === 'achievements' || root.id === 'play' || root.id === 'howto') && keys.hit('Escape'))) act('b', root);
+    if (root.id === 'options' || root.id === 'debug') keys.pressed.delete('Escape'); // don't also unpause the game this frame
     // Start launches from the main menu and leaves the debrief (in game it is the pause key)
     if (start && root.id === 'menu') $('btn-play').click();
     else if (start && root.id === 'play') $('btn-start').click();

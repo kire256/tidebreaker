@@ -288,3 +288,20 @@ body.touch .controls > div.kb-only { display: none; }
 #pass { color: #4af0e0; font-weight: 700; font-variant-numeric: tabular-nums; }
 #carrier-bar.sunk { opacity: 0.5; }
 #carrier-bar.sunk::after { content: 'SUNK'; position: absolute; inset: 0; text-align: center; font-size: 10px; line-height: 14px; font-weight: 700; color: #ff7a6a; }
+
+/* debug panel */
+#debug { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 12; background: rgba(3, 8, 14, 0.7); bottom: 34px; }
+#debug.show { display: flex; }
+#debug .menu-inner { width: min(760px, 94vw); max-height: calc(100vh - 70px); overflow-y: auto; text-align: left; }
+#debug h2 { text-align: center; }
+#debug-status { text-align: center; color: #f0c674; font-size: 13px; min-height: 18px; margin: 4px 0 10px; }
+.dbg-group h3 { margin: 12px 0 6px; font-size: 12px; letter-spacing: 0.14em; color: #8fb3c8; text-transform: uppercase; }
+.dbg-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#debug .dbg-btn { margin: 0; padding: 8px 12px; font-size: 12px; }
+#debug .dbg-toggle::before { content: 'OFF  '; color: #6d8798; font-weight: 700; }
+#debug .dbg-toggle.on { border-color: #f08a24; color: #ffd9b0; background: rgba(240, 138, 36, 0.15); }
+#debug .dbg-toggle.on::before { content: 'ON  '; color: #f08a24; }
+#btn-debug-back { display: block; margin: 16px auto 0; }
+@media (max-width: 900px), (max-height: 520px) { #debug { bottom: 26px; align-items: flex-start; padding-top: 8px; } #debug .menu-inner { max-height: calc(100vh - 44px); } }
+#debug-status { position: sticky; top: -1px; z-index: 1; padding: 6px 0; background: rgba(12, 22, 32, 0.96); }
+#btn-debug-back { position: sticky; bottom: 0; }

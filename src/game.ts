@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
+import type { Cheats } from './debug';
 import { Rescue, Compound } from './rescue';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
@@ -74,6 +75,14 @@ export class Game {
   hangar: Hangar | null = null;
   runway: Runway | null = null;
   carrierSunk = false;
+  /** debug panel toggles; debugUsed switches off achievements and the best score for the mission */
+  cheats: Cheats = { god: false, ammo: false, freeze: false };
+  debugUsed = false;
+  markDebug() {
+    if (this.debugUsed) return;
+    this.debugUsed = true; this.ach.blocked = true;
+    this.comms.ticker('DEBUG TOOLS ON: achievements and best score are off for this mission', 'alert');
+  }
   /** carrier-lost victory set dressing on Palm Cay (survivors, lifeboats, bonfires) */
   vigil: { group: THREE.Group; fires: THREE.Vector3[]; crew: THREE.Object3D[] } | null = null;
   rescue = new Rescue(this);
@@ -287,6 +296,7 @@ export class Game {
     this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
     this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
     this.carrierSunk = false;
+    this.debugUsed = this.cheats.god || this.cheats.ammo || this.cheats.freeze; this.ach.blocked = this.debugUsed;
     if (this.vigil) { this.vigil.group.removeFromParent(); this.vigil = null; }
     this.carrier = new Carrier(this);
     this.add(this.carrier);
@@ -780,7 +790,7 @@ export class Game {
   debrief(victory: boolean) {
     const el = document.getElementById('debrief')!;
     const best = Number(store.get('tidebreaker.best', '0') || 0);
-    const isBest = this.score > best;
+    const isBest = this.score > best && !this.debugUsed;
     if (isBest) store.set('tidebreaker.best', String(this.score));
     const s = this.stats;
     const row = (k: string, v: string | number) => `<tr><td>${k}</td><td>${v}</td></tr>`;
@@ -805,6 +815,7 @@ export class Game {
       ${row('Civilian targets hit', s.civilians)}
       ${row('Civilians rescued', `${this.rescue.rescued} / ${this.rescue.total}`)}
       ${row('Meridian hull', this.carrier.alive ? `${Math.max(0, Math.round(this.carrier.hp))}%` : 'Sunk')}
+      ${this.debugUsed ? row('Debug tools', 'Used (no achievements or best score)') : ''}
       </table>
       <div class="db-score">SCORE ${this.score.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
       <div class="db-rank">RANK: ${this.rank(victory)}</div>`;
@@ -839,7 +850,7 @@ export class Game {
     document.body.classList.toggle('playing', this.state === 'playing');
     this.clock += rawDt;
     if (inp.hit('KeyM')) this.audio.setMuted(!this.audio.muted);
-    if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused') && !document.getElementById('options')?.classList.contains('show')) this.togglePause();
+    if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused') && !document.getElementById('options')?.classList.contains('show') && !document.getElementById('debug')?.classList.contains('show')) this.togglePause();
     if (inp.hit('KeyC') && this.state === 'playing') { this.settings.camera = this.settings.camera === 'chase' ? 'tactical' : 'chase'; this.saveSettings(); }
     if (this.state === 'paused') { this.render(); inp.endFrame(); return; }
 
@@ -871,7 +882,9 @@ export class Game {
     this.entities = this.entities.filter((e) => !e.remove);
 
     if (this.state === 'playing') {
-      this.sim.update(dt);
+      if (!this.cheats.freeze) this.sim.update(dt);
+      if (this.cheats.ammo) { const p = this.player; p.bombs = p.maxBombs; p.flares = p.maxFlares; }
+      if (this.cheats.god) this.player.hp = this.player.maxHp;
       this.rescue.update();
       this.player.update(dt, inp);
       if (this.respawnT > 0) {

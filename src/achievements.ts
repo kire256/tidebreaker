@@ -41,6 +41,8 @@ export class Achievements {
   data: Saved;
   /** called when something unlocks (toast, sound) */
   onUnlock: ((a: AchDef) => void) | null = null;
+  /** set while debug tools are in use this mission */
+  blocked = false;
   constructor() {
     let d: Partial<Saved> = {};
     try { d = JSON.parse(store.get('tidebreaker.achievements', '{}') || '{}'); } catch { d = {}; }
@@ -49,7 +51,7 @@ export class Achievements {
   private save() { store.set('tidebreaker.achievements', JSON.stringify(this.data)); }
   has(id: string) { return !!this.data.unlocked[id]; }
   unlock(id: string) {
-    if (this.has(id)) return;
+    if (this.blocked || this.has(id)) return;
     const def = ACHIEVEMENTS.find((a) => a.id === id);
     if (!def) return;
     this.data.unlocked[id] = Date.now();

@@ -8,8 +8,8 @@ const BOX = 520, TOP = 230;
 export class Weather {
   /** 0 = clear, 1 = downpour (smoothed) */
   rain = 0;
-  private target = 0;
-  private timer: number;
+  target = 0;
+  timer: number;
   raining = false;
   flash = 0;
   private boltT = rand(4, 10);

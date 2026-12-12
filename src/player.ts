@@ -322,7 +322,7 @@ export class Player {
   }
 
   damage(amount: number) {
-    if (!this.targetable) return;
+    if (!this.targetable || this.g.cheats.god) return;
     this.hp -= amount * this.g.diff.enemyDmg;
     this.g.audio.hitPlayer();
     this.g.hud.hurt();
