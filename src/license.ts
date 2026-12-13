@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core';
 import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
 import { store } from './util';
+import { desktop } from './display';
 
 export const FULL_PRODUCT_ID = 'tidebreaker_full';
 const KEY = 'tidebreaker.full', DEBUG_KEY = 'tidebreaker.fullDebug';
@@ -11,6 +12,8 @@ export type LicenseDebug = 'auto' | 'free' | 'full';
 class License {
   /** true where purchases exist at all (the Android app) */
   readonly store = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  /** the free Steam demo: operation 1 only, with a link to the full game's store page */
+  readonly steamDemo = desktop?.edition?.edition === 'demo';
   private bought = store.get(KEY, '') === '1';
   price = '';
   busy = false;
@@ -20,6 +23,7 @@ class License {
   /** the whole game is available */
   get full() {
     if (this.debug !== 'auto') return this.debug === 'full';
+    if (this.steamDemo) return false;
     return !this.store || this.bought;
   }
   /** operation 1 is free; the rest need the full version */
@@ -45,6 +49,7 @@ class License {
 
   /** returns a message for the player */
   async buy(): Promise<string> {
+    if (this.steamDemo) { desktop?.openStore?.(); return 'Opening the Tidebreaker store page on Steam.'; }
     if (!this.store) return 'This build already has the full game.';
     if (this.busy) return '';
     this.busy = true;

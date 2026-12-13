@@ -45,3 +45,5 @@ files are kept. The API key comes from `ELEVENLABS_API_KEY` or a proxy-injected 
 
 - Run locally: `npm run build:single && cd desktop && npm install && npm start`
 - Windows installer and portable exe: `cd desktop && npm run dist:win` (or download them from the "Windows build" GitHub Actions run, under Artifacts)
+- Editions: `TB_EDITION=demo` packages the free demo (Operation 1 only, "Get the full game on Steam"). `TB_STEAM_APP_ID` turns on Steam (achievements, overlay) for that app id; `TB_STEAM_FULL_APP_ID` is the store page the demo links to. In CI these come from the repository variables `STEAM_APP_ID` and `STEAM_DEMO_APP_ID`.
+- Steam achievements use the same API names as the game's achievement ids (see `src/achievements.ts`). Without the Steam client the game runs normally.

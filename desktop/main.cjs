@@ -3,7 +3,7 @@
 //  fullscreen  the OS fullscreen state on the current monitor (F11 / Alt+Enter)
 //  borderless  a frameless window covering the whole monitor; alt-tab friendly
 // Switching to or from borderless rebuilds the window (a frame can't be added or removed live); the game reloads to the menu.
-const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu, shell } = require('electron');
 const fs = require('fs'), path = require('path');
 
 const cfgFile = path.join(app.getPath('userData'), 'display.json');
@@ -11,6 +11,32 @@ let cfg = { mode: 'fullscreen', bounds: null };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(cfgFile, 'utf8')) }; } catch { /* first run */ }
 const save = () => { try { fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch { /* read-only profile */ } };
 const MODES = ['windowed', 'fullscreen', 'borderless'];
+
+// edition (full game or demo) and Steam, written by prepare.cjs at package time
+let edition = { edition: 'full', steamAppId: 0, steamFullAppId: 0 };
+try { edition = { ...edition, ...JSON.parse(fs.readFileSync(path.join(__dirname, 'app', 'edition.json'), 'utf8')) }; } catch { /* dev run */ }
+// Steam is optional: without the Steam client (or an app id) the game runs exactly the same
+let steam = null;
+const steamId = Number(process.env.SteamAppId) || edition.steamAppId;
+if (steamId) {
+  try {
+    const sw = require('steamworks.js');
+    steam = sw.init(steamId);
+    sw.electronEnableSteamOverlay();
+    console.log('Steam ready for', steam.localplayer.getName());
+  } catch (e) { steam = null; console.log('Running without Steam:', e?.message ?? e); }
+}
+ipcMain.on('edition:get', (e) => { e.returnValue = { ...edition, steam: !!steam }; });
+ipcMain.handle('steam:achievement', (_e, id) => {
+  if (!steam || typeof id !== 'string') return false;
+  try { return steam.achievement.isActivated(id) || steam.achievement.activate(id); } catch { return false; }
+});
+ipcMain.handle('steam:store', () => {
+  const id = edition.steamFullAppId;
+  if (!id) return;
+  if (steam) { try { steam.overlay.activateToStore(id, 0); return; } catch { /* overlay unavailable */ } }
+  shell.openExternal(`https://store.steampowered.com/app/${id}/`);
+});
 
 let win = null, built = null; // built: whether the current window is frameless
 

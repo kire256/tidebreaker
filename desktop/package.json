@@ -18,13 +18,45 @@
   "build": {
     "appId": "com.kire256.tidebreaker",
     "productName": "Tidebreaker",
-    "directories": { "output": "release", "buildResources": "build" },
-    "files": ["main.cjs", "preload.cjs", "app/**"],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png"
     },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Tidebreaker-Setup-${version}.${ext}" },
-    "portable": { "artifactName": "Tidebreaker-Portable-${version}.${ext}" }
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Tidebreaker${env.TB_SUFFIX}-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Tidebreaker${env.TB_SUFFIX}-Portable-${version}.${ext}"
+    },
+    "asarUnpack": [
+      "node_modules/steamworks.js/**"
+    ]
+  },
+  "dependencies": {
+    "steamworks.js": "^0.4.0"
   }
 }

@@ -1,7 +1,11 @@
 name: Windows build
 
-# Builds the Windows desktop app (installer + portable .exe) on every push to main.
-# Download them from the run's "Artifacts" section.
+# Builds the Windows desktop app on every push to main, in two editions:
+#   full - the complete game (Steam full game, or a plain installer)
+#   demo - the free Steam demo (Operation 1, with a link to the full game)
+# Each edition gives an installer, a portable .exe and a "steam" folder zip to upload as a Steam depot.
+# Steam app ids come from repository variables STEAM_APP_ID and STEAM_DEMO_APP_ID (optional; without
+# them the builds simply run without Steam). Download everything from the run's "Artifacts" section.
 on:
   push:
     branches: [main]
@@ -10,6 +14,9 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        edition: [full, demo]
     steps:
       - uses: actions/checkout@v4
 
@@ -27,13 +34,22 @@ jobs:
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          TB_EDITION: ${{ matrix.edition }}
+          TB_SUFFIX: ${{ matrix.edition == 'demo' && '-Demo' || '' }}
+          TB_STEAM_APP_ID: ${{ matrix.edition == 'demo' && vars.STEAM_DEMO_APP_ID || vars.STEAM_APP_ID }}
+          TB_STEAM_FULL_APP_ID: ${{ vars.STEAM_APP_ID }}
         run: |
           npm ci --no-audit --no-fund
           npm run dist:win
 
+      - name: Zip the Steam depot folder
+        shell: pwsh
+        run: Compress-Archive -Path desktop/release/win-unpacked/* -DestinationPath desktop/release/Tidebreaker-${{ matrix.edition }}-steam-depot.zip
+
       - uses: actions/upload-artifact@v4
         with:
-          name: tidebreaker-windows
+          name: tidebreaker-windows-${{ matrix.edition }}
           path: |
             desktop/release/*.exe
+            desktop/release/*-steam-depot.zip
           if-no-files-found: error

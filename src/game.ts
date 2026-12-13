@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
 import type { Cheats } from './debug';
-import type { HudWidth } from './display';
+import { desktop, type HudWidth } from './display';
 import { license } from './license';
 import { maybeAskForReview } from './review';
 import { Rescue, Compound } from './rescue';
@@ -164,7 +164,7 @@ export class Game {
     };
     this.weather.onThunder = (delay, power) => { this.audio.thunder(delay, power); this.rumble(0.25 * power, 220); };
     this.applyQuality();
-    this.ach.onUnlock = (a) => { this.hud.achievement(a); this.audio.achievement(); this.rumble(0.3, 160); };
+    this.ach.onUnlock = (a) => { this.hud.achievement(a); this.audio.achievement(); this.rumble(0.3, 160); desktop?.unlockAchievement?.(a.id); };
     // bomb aim marker: where a bomb dropped right now would land
     const ringGeo = new THREE.RingGeometry(5.5, 7.5, 28).rotateX(-Math.PI / 2);
     this.bombRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.55, depthWrite: false }));

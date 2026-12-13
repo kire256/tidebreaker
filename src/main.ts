@@ -1,6 +1,6 @@
 import { Game } from './game';
 import { DebugPanel } from './debug';
-import { setupDisplay } from './display';
+import { setupDisplay, desktop } from './display';
 import { license } from './license';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
@@ -78,7 +78,7 @@ $('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));
 const opBtns = OPERATIONS.map((op) => {
   const b = document.createElement('button');
   b.addEventListener('click', () => {
-    if (!license.opAllowed(op.id)) { $('full-msg').textContent = 'This operation is part of the full version.'; return; }
+    if (!license.opAllowed(op.id)) { $('full-msg').textContent = license.steamDemo ? 'This operation is in the full game on Steam.' : 'This operation is part of the full version.'; return; }
     if (!game.opUnlocked(op.id)) { $('op-tag').textContent = `Win Operation ${OPERATIONS[op.id - 2].name} to unlock.`; return; }
     game.settings.op = op.id; game.saveSettings(); renderOps();
   });
@@ -91,11 +91,13 @@ function renderOps() {
   OPERATIONS.forEach((op, i) => {
     const paid = !license.opAllowed(op.id), locked = paid || !game.opUnlocked(op.id), b = opBtns[i];
     b.className = 'op' + (op.id === game.settings.op ? ' sel' : '') + (locked ? ' locked' : '') + (op.id <= won ? ' won' : '');
-    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? 'FULL VERSION' : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
+    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? (license.steamDemo ? 'FULL GAME' : 'FULL VERSION') : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
   });
   $('op-tag').textContent = OPERATIONS[game.settings.op - 1].tagline;
   $('full-box').style.display = license.full ? 'none' : '';
-  $('btn-buy-full').textContent = `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
+  $('btn-buy-full').textContent = license.steamDemo ? 'GET THE FULL GAME ON STEAM' : `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
+  $('btn-restore').style.display = license.steamDemo ? 'none' : '';
+  $('full-text').innerHTML = license.steamDemo ? 'This is the free demo. Ember Tide, Iron Crown and future operations are in the <b>full game</b> on Steam.' : 'Ember Tide, Iron Crown and future operations are in the <b>full version</b>. One-time purchase, no ads.';
   $('btn-restore-opt').style.display = license.store ? '' : 'none';
 }
 const fullMsg = (m: string) => { if (m) $('full-msg').textContent = m; };
@@ -152,6 +154,8 @@ $('btn-ach').addEventListener('click', openAch);
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 setupDisplay(game);
+// Steam build: mirror achievements earned before (or offline) to Steam
+if (desktop?.edition?.steam) for (const id of Object.keys(game.ach.data.unlocked)) desktop.unlockAchievement?.(id);
 const debugPanel = new DebugPanel(game, () => nav.reset());
 $('btn-pause-debug').addEventListener('click', () => { debugPanel.open(); nav.reset(); });
 $('btn-options-back').addEventListener('click', closeOptions);

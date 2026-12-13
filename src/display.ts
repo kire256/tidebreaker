@@ -5,7 +5,7 @@ export type WindowMode = 'windowed' | 'fullscreen' | 'borderless';
 export type HudWidth = 'full' | '21:9' | '16:9';
 
 /** bridge exposed by the Windows/desktop app's preload script (absent in the browser and on Android) */
-interface DesktopBridge { isDesktop: true; getMode(): Promise<WindowMode>; setMode(m: WindowMode): Promise<void>; onModeChanged(cb: (m: WindowMode) => void): void }
+interface DesktopBridge { isDesktop: true; edition?: { edition: 'full' | 'demo'; steam: boolean; steamFullAppId: number }; unlockAchievement?(id: string): Promise<boolean>; openStore?(): Promise<void>; getMode(): Promise<WindowMode>; setMode(m: WindowMode): Promise<void>; onModeChanged(cb: (m: WindowMode) => void): void }
 export const desktop: DesktopBridge | undefined = (window as any).tidebreakerDesktop;
 const canFullscreen = !!document.documentElement.requestFullscreen;
 
