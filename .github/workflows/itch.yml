@@ -1,0 +1,107 @@
+name: itch.io upload
+
+# Builds the itch.io editions and pushes them to itch.io with butler on every push to main.
+#   windows       - the full game for Windows (the paid download)
+#   windows-demo  - the free Windows demo (Operation 1; "Get the full game" opens the itch.io page)
+#   html5-demo    - the same demo, playable in the browser on the itch.io page
+# itch builds never start Steam. Nothing is uploaded until these exist in the repository settings:
+#   secret   BUTLER_API_KEY  - an itch.io API key (https://itch.io/user/settings/api-keys)
+#   variable ITCH_USER       - your itch.io user name (the part before .itch.io)
+#   variable ITCH_GAME       - the project's URL name (the part after the slash)
+# Without them the jobs are skipped, so this workflow never fails a push.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    if: vars.ITCH_USER != '' && vars.ITCH_GAME != ''
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        edition: [full, demo]
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - name: Check the itch.io key
+        id: key
+        shell: bash
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "No BUTLER_API_KEY secret yet; skipping the upload."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the game
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          npm ci
+          npm run build:single
+
+      - name: Package the desktop app
+        if: steps.key.outputs.ok == 'true'
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          TB_EDITION: ${{ matrix.edition }}
+          TB_SUFFIX: ${{ matrix.edition == 'demo' && '-Demo' || '' }}
+          TB_STORE: itch
+          TB_STORE_URL: https://${{ vars.ITCH_USER }}.itch.io/${{ vars.ITCH_GAME }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run dist:win
+
+      - name: Push to itch.io
+        if: steps.key.outputs.ok == 'true'
+        shell: bash
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default || curl -sSfL -o butler.zip https://broth.itch.ovh/butler/windows-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          VERSION="$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
+          CHANNEL=${{ matrix.edition == 'demo' && 'windows-demo' || 'windows' }}
+          ./butler/butler.exe push desktop/release/win-unpacked "${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME }}:$CHANNEL" --userversion "$VERSION"
+
+  html5:
+    if: vars.ITCH_USER != '' && vars.ITCH_GAME != ''
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - name: Check the itch.io key
+        id: key
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "No BUTLER_API_KEY secret yet; skipping the upload."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the browser demo
+        if: steps.key.outputs.ok == 'true'
+        env:
+          VITE_TB_EDITION: demo
+          VITE_TB_STORE: itch
+          VITE_TB_STORE_URL: https://${{ vars.ITCH_USER }}.itch.io/${{ vars.ITCH_GAME }}
+        run: |
+          npm ci
+          npm run build:single
+
+      - name: Push to itch.io
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default || curl -sSfL -o butler.zip https://broth.itch.ovh/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          VERSION="$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
+          ./butler/butler push dist-single "${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME }}:html5-demo" --userversion "$VERSION"

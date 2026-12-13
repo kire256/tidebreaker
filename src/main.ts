@@ -48,12 +48,12 @@ function renderDiff() {
     const locked = !license.diffAllowed(b.dataset.diff!);
     b.classList.toggle('sel', b.dataset.diff === game.settings.difficulty);
     b.classList.toggle('locked', locked);
-    b.innerHTML = b.dataset.diff!.toUpperCase() + (locked ? `<small>${license.steamDemo ? 'FULL GAME' : 'FULL VERSION'}</small>` : '');
+    b.innerHTML = b.dataset.diff!.toUpperCase() + (locked ? `<small>${license.demo ? 'FULL GAME' : 'FULL VERSION'}</small>` : '');
   }
   $('diff-tag').textContent = DIFF_TAGS[game.settings.difficulty] ?? '';
 }
 for (const b of diffBtns) b.addEventListener('click', () => {
-  if (!license.diffAllowed(b.dataset.diff!)) { $('full-msg').textContent = license.steamDemo ? 'Ace difficulty is in the full game on Steam.' : 'Ace difficulty is part of the full version.'; return; }
+  if (!license.diffAllowed(b.dataset.diff!)) { $('full-msg').textContent = license.demo ? `Ace difficulty is in the full game on ${license.storeName}.` : 'Ace difficulty is part of the full version.'; return; }
   game.settings.difficulty = b.dataset.diff!; game.saveSettings(); renderDiff();
 });
 
@@ -101,7 +101,7 @@ $('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));
 const opBtns = OPERATIONS.map((op) => {
   const b = document.createElement('button');
   b.addEventListener('click', () => {
-    if (!license.opAllowed(op.id)) { $('full-msg').textContent = license.steamDemo ? 'This operation is in the full game on Steam.' : 'This operation is part of the full version.'; return; }
+    if (!license.opAllowed(op.id)) { $('full-msg').textContent = license.demo ? `This operation is in the full game on ${license.storeName}.` : 'This operation is part of the full version.'; return; }
     if (!game.opUnlocked(op.id)) { $('op-tag').textContent = `Win Operation ${OPERATIONS[op.id - 2].name} to unlock.`; return; }
     game.settings.op = op.id; game.saveSettings(); renderOps();
   });
@@ -114,13 +114,13 @@ function renderOps() {
   OPERATIONS.forEach((op, i) => {
     const paid = !license.opAllowed(op.id), locked = paid || !game.opUnlocked(op.id), b = opBtns[i];
     b.className = 'op' + (op.id === game.settings.op ? ' sel' : '') + (locked ? ' locked' : '') + (op.id <= won ? ' won' : '');
-    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? (license.steamDemo ? 'FULL GAME' : 'FULL VERSION') : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
+    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? (license.demo ? 'FULL GAME' : 'FULL VERSION') : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
   });
   $('op-tag').textContent = OPERATIONS[game.settings.op - 1].tagline;
   $('full-box').style.display = license.full ? 'none' : '';
-  $('btn-buy-full').textContent = license.steamDemo ? 'GET THE FULL GAME ON STEAM' : `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
-  $('btn-restore').style.display = license.steamDemo ? 'none' : '';
-  $('full-text').innerHTML = license.steamDemo ? 'This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on Steam.' : 'Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.';
+  $('btn-buy-full').textContent = license.demo ? `GET THE FULL GAME ON ${license.storeName.toUpperCase()}` : `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
+  $('btn-restore').style.display = license.demo ? 'none' : '';
+  $('full-text').innerHTML = license.demo ? `This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on ${license.storeName}.` : 'Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.';
   renderDiff();
   $('btn-restore-opt').style.display = license.store ? '' : 'none';
 }

@@ -13,7 +13,7 @@ const save = () => { try { fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } cat
 const MODES = ['windowed', 'fullscreen', 'borderless'];
 
 // edition (full game or demo) and Steam, written by prepare.cjs at package time
-let edition = { edition: 'full', steamAppId: 0, steamFullAppId: 0 };
+let edition = { edition: 'full', store: 'steam', storeUrl: '', steamAppId: 0, steamFullAppId: 0 };
 try { edition = { ...edition, ...JSON.parse(fs.readFileSync(path.join(__dirname, 'app', 'edition.json'), 'utf8')) }; } catch { /* dev run */ }
 // Steam is optional: without the Steam client (or an app id) the game runs exactly the same
 let steam = null;
@@ -32,6 +32,7 @@ ipcMain.handle('steam:achievement', (_e, id) => {
   try { return steam.achievement.isActivated(id) || steam.achievement.activate(id); } catch { return false; }
 });
 ipcMain.handle('steam:store', () => {
+  if (edition.storeUrl && /^https:\/\//.test(edition.storeUrl) && (edition.store !== 'steam' || !edition.steamFullAppId)) { shell.openExternal(edition.storeUrl); return; }
   const id = edition.steamFullAppId;
   if (!id) return;
   if (steam) { try { steam.overlay.activateToStore(id, 0); return; } catch { /* overlay unavailable */ } }

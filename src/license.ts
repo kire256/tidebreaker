@@ -1,19 +1,28 @@
 // Full version (Android only): one non-consumable Google Play product unlocks every operation after the first.
-// Web and Windows builds are always the full game. No ads, no consumables.
+// Web and Windows builds are the full game, except the demo editions (Steam / itch.io desktop demo, itch.io browser demo). No ads, no consumables.
 import { Capacitor } from '@capacitor/core';
 import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
 import { store } from './util';
 import { desktop } from './display';
+import { openExternal } from './links';
 
 export const FULL_PRODUCT_ID = 'tidebreaker_full';
 const KEY = 'tidebreaker.full', DEBUG_KEY = 'tidebreaker.fullDebug';
+// Which edition this is. Desktop builds say so in edition.json; a web build can be made a demo at build time
+// (VITE_TB_EDITION=demo, VITE_TB_STORE=itch, VITE_TB_STORE_URL=<full game page>), used for the itch.io browser demo.
+const env = import.meta.env;
+const edition: { edition: 'full' | 'demo'; store?: string; storeUrl?: string } | undefined = desktop?.edition
+  ?? (env.VITE_TB_EDITION === 'demo' ? { edition: 'demo', store: env.VITE_TB_STORE || 'itch', storeUrl: env.VITE_TB_STORE_URL || '' } : undefined);
+
 export type LicenseDebug = 'auto' | 'free' | 'full';
 
 class License {
   /** true where purchases exist at all (the Android app) */
   readonly store = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
-  /** the free Steam demo: operation 1 only, with a link to the full game's store page */
-  readonly steamDemo = desktop?.edition?.edition === 'demo';
+  /** a free demo build (Steam or itch.io desktop demo, or the itch.io browser demo): operation 1 only, with a link to the full game */
+  readonly demo = edition?.edition === 'demo';
+  /** where the full game is sold, for the demo's call to action */
+  readonly storeName = edition?.store === 'itch' ? 'itch.io' : 'Steam';
   private bought = store.get(KEY, '') === '1';
   price = '';
   busy = false;
@@ -23,7 +32,7 @@ class License {
   /** the whole game is available */
   get full() {
     if (this.debug !== 'auto') return this.debug === 'full';
-    if (this.steamDemo) return false;
+    if (this.demo) return false;
     return !this.store || this.bought;
   }
   /** operation 1 is free; the rest need the full version */
@@ -51,7 +60,10 @@ class License {
 
   /** returns a message for the player */
   async buy(): Promise<string> {
-    if (this.steamDemo) { desktop?.openStore?.(); return 'Opening the Tidebreaker store page on Steam.'; }
+    if (this.demo) {
+      if (desktop?.openStore) desktop.openStore(); else if (edition?.storeUrl) openExternal(edition.storeUrl);
+      return `Opening the Tidebreaker page on ${this.storeName}.`;
+    }
     if (!this.store) return 'This build already has the full game.';
     if (this.busy) return '';
     this.busy = true;
