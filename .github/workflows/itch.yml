@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: |
           curl -sSfL -o butler.zip https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default || curl -sSfL -o butler.zip https://broth.itch.ovh/butler/windows-amd64/LATEST/archive/default
-          unzip -q butler.zip -d butler
+          pwsh -NoProfile -Command "Expand-Archive -Path butler.zip -DestinationPath butler"
           VERSION="$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
           CHANNEL=${{ matrix.edition == 'demo' && 'windows-demo' || 'windows' }}
           ./butler/butler.exe push desktop/release/win-unpacked "${{ steps.key.outputs.user }}/${{ steps.key.outputs.game }}:$CHANNEL" --userversion "$VERSION"
