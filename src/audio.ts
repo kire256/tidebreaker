@@ -178,6 +178,21 @@ interface Song {
   drums: { k: string; s: string; h: string };
   padType: OscillatorType;
   leadType: OscillatorType;
+  /** optional arrangement: the song plays these sections in order and loops (each section's bar count = its chords) */
+  sections?: Section[];
+}
+interface Section {
+  chords: number[][];
+  lead?: (number | null)[][];
+  bass?: (number | null)[];
+  arp?: number[];
+  drums?: { k: string; s: string; h: string };
+  /** layers silent in this section */
+  mute?: Layer[];
+  /** play the counter-melody strings and the wider pad voicing */
+  lift?: boolean;
+  /** shift the lead by octaves */
+  leadOct?: number;
 }
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
@@ -198,6 +213,84 @@ const SONGS: Record<Exclude<Theme, 'none'>, Song> = {
     ],
     arp: [0, 2, 4, 7],
     drums: { k: 'x...............', s: '................', h: '................' },
+    // about a minute and a half before it repeats: intro, theme, variations, a B section in the relative major,
+    // a breakdown, the theme up high and a turnaround back to the top
+    sections: [
+      { // intro: pads and the arpeggio settle in
+        chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]], mute: ['lead', 'bass', 'drums'],
+      },
+      { // theme
+        chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]],
+        lead: [
+          [7, _, _, _, 9, _, 8, _, 7, _, _, _, 4, _, _, _],
+          [5, _, _, _, 7, _, 5, _, 4, _, _, _, 2, _, _, _],
+          [3, _, _, _, 4, _, 5, _, 7, _, _, _, 9, _, 8, _],
+          [7, _, _, _, _, _, 6, _, 4, _, _, _, _, _, _, _],
+        ],
+      },
+      { // theme answered, strings come in
+        chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]], lift: true,
+        lead: [
+          [7, _, _, _, 9, _, 10, _, 11, _, _, _, 9, _, _, _],
+          [12, _, _, _, 11, _, 9, _, 7, _, _, _, 5, _, _, _],
+          [8, _, _, _, 7, _, 5, _, 3, _, _, _, 5, _, 7, _],
+          [6, _, _, _, _, _, 5, _, 4, _, _, _, _, _, _, _],
+        ],
+      },
+      { // B: relative major, a slow pulse underneath
+        chords: [[2, 4, 6], [5, 7, 9], [6, 8, 10], [2, 4, 6]],
+        bass: [0, _, _, _, _, _, _, _, 0, _, _, _, 4, _, _, _],
+        arp: [0, 4, 2, 7],
+        drums: { k: 'x.......x.......', s: '................', h: '....x.......x...' },
+        lead: [
+          [9, _, _, _, 11, _, 12, _, 11, _, 9, _, 7, _, _, _],
+          [7, _, _, _, 9, _, 7, _, 5, _, _, _, 4, _, _, _],
+          [6, _, _, _, 8, _, 10, _, 11, _, _, _, 13, _, 11, _],
+          [9, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _],
+        ],
+      },
+      { // B again, lifted
+        chords: [[2, 4, 6], [5, 7, 9], [6, 8, 10], [4, 6, 8]], lift: true,
+        bass: [0, _, _, _, _, _, 0, _, 0, _, _, _, 4, _, 2, _],
+        arp: [0, 4, 2, 7],
+        drums: { k: 'x.......x...x...', s: '................', h: '..x...x...x...x.' },
+        lead: [
+          [11, _, _, _, 12, _, 14, _, 12, _, 11, _, 9, _, _, _],
+          [9, _, _, _, 11, _, 9, _, 7, _, _, _, 5, _, _, _],
+          [8, _, _, _, 10, _, 11, _, 13, _, _, _, 12, _, 10, _],
+          [11, _, _, _, _, _, 10, _, 8, _, _, _, _, _, _, _],
+        ],
+      },
+      { // breakdown: just pads, long bass notes and a few distant notes
+        chords: [[3, 5, 7], [0, 2, 4], [3, 5, 7], [4, 6, 8]], mute: ['arp', 'drums'],
+        bass: [0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _],
+        lead: [
+          [_, _, _, _, _, _, _, _, 5, _, _, _, _, _, _, _],
+          [_, _, _, _, _, _, _, _, 4, _, _, _, 2, _, _, _],
+          [_, _, _, _, _, _, _, _, 3, _, _, _, _, _, _, _],
+          [4, _, _, _, 6, _, _, _, 8, _, _, _, 11, _, _, _],
+        ],
+      },
+      { // theme up an octave, everything in
+        chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]], lift: true, leadOct: 1,
+        drums: { k: 'x.......x.......', s: '................', h: '....x.......x...' },
+        lead: [
+          [0, _, _, _, 2, _, 1, _, 0, _, _, _, -3, _, _, _],
+          [-2, _, _, _, 0, _, -2, _, -3, _, _, _, -5, _, _, _],
+          [-4, _, _, _, -3, _, -2, _, 0, _, _, _, 2, _, 1, _],
+          [0, _, _, _, _, _, -1, _, -3, _, _, _, _, _, _, _],
+        ],
+      },
+      { // turnaround: the melody winds down into the intro
+        chords: [[0, 2, 4], [3, 5, 7], [5, 7, 9], [4, 6, 8]], mute: ['drums'],
+        lead: [
+          [7, _, _, _, 5, _, _, _, 4, _, _, _, _, _, _, _],
+          [5, _, _, _, 3, _, _, _, 2, _, _, _, _, _, _, _],
+          [2, _, _, _, 4, _, _, _, 5, _, _, _, 7, _, _, _],
+          [6, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _],
+        ],
+      },
+    ],
   },
   game: {
     bpm: 116, root: 50, scale: MINOR, padType: 'sawtooth', leadType: 'square',
@@ -371,50 +464,59 @@ class Music {
 
   private playStep(step: number, t: number, sd: number) {
     const s = this.song!;
-    const n = s.chords.length;
     const barAll = Math.floor(step / 16);
-    const bar = barAll % n;
-    const sectionB = Math.floor(barAll / n) % 2 === 1 && this.theme !== 'defeat';
     const i = step % 16;
-    const chord = s.chords[bar];
+    // where we are in the song: an arrangement of sections, or the simple A/B loop of 4 bars
+    let n = s.chords.length, bar = barAll % n, sectionB = Math.floor(barAll / n) % 2 === 1 && this.theme !== 'defeat';
+    let chords = s.chords, leadPat = s.lead, bassPat = s.bass, arpPat = s.arp, drums = s.drums, mute: Layer[] = [], leadOct = 0, sectionStart = bar === 0;
+    if (s.sections) {
+      const total = s.sections.reduce((a, x) => a + x.chords.length, 0);
+      let pos = barAll % total, sec = s.sections[0];
+      for (const x of s.sections) { if (pos < x.chords.length) { sec = x; break; } pos -= x.chords.length; }
+      n = sec.chords.length; bar = pos; sectionB = !!sec.lift; sectionStart = pos === 0;
+      chords = sec.chords; leadPat = sec.lead ?? []; bassPat = sec.bass ?? s.bass; arpPat = sec.arp ?? s.arp;
+      drums = sec.drums ?? s.drums; mute = sec.mute ?? []; leadOct = sec.leadOct ?? 0;
+    }
+    const on = (l: Layer) => this.on(l) && !mute.includes(l);
+    const chord = chords[bar];
     const inten = this.theme === 'game' ? this.intensity : this.theme === 'alarm' ? 3 : 2;
     const swing = i % 2 === 1 ? sd * 0.08 : 0;
     // pad: a slow swelling chord each bar (voiced wider in the B section)
-    if (i === 0 && this.on('pad')) {
+    if (i === 0 && on('pad')) {
       const voicing = sectionB ? [chord[0], chord[1] + 7, chord[2]] : chord;
       for (const d of voicing) this.pad(mtof(this.note(d, 1)), t, sd * 16);
       this.pad(mtof(this.note(chord[0], 0)), t, sd * 16, 0.5);
     }
     // counter-melody: long tones moving through chord tones in the B section
-    if (sectionB && this.on('counter') && (i === 0 || i === 8)) {
+    if (sectionB && on('counter') && (i === 0 || i === 8)) {
       const d = i === 0 ? chord[2] + 7 : chord[1] + 7;
       this.strings(mtof(this.note(d, 1)), t, sd * 8);
     }
     // bass
-    const b = s.bass[i];
-    if (b !== null && this.on('bass') && (inten >= 1 || i % 8 === 0 || this.theme !== 'game')) this.bass(mtof(this.note(chord[0] + b, -1)), t + swing, sd * 1.7);
+    const b = bassPat[i];
+    if (b !== null && on('bass') && (inten >= 1 || i % 8 === 0 || this.theme !== 'game')) this.bass(mtof(this.note(chord[0] + b, -1)), t + swing, sd * 1.7);
     // arpeggio pluck
-    if (s.arp && this.on('arp') && i % 2 === 0) {
-      const d = chord[0] + s.arp[(i / 2 + (sectionB ? 1 : 0)) % s.arp.length];
+    if (arpPat && on('arp') && i % 2 === 0) {
+      const d = chord[0] + arpPat[(i / 2 + (sectionB ? 1 : 0)) % arpPat.length];
       this.pluck(mtof(this.note(d, 2)), t, i % 4 === 0 ? -0.35 : 0.35);
     }
     // lead melody (answered a third higher in the B section)
-    const l = s.lead[bar][i];
-    if (l !== null && this.on('lead') && (inten >= 2 || this.theme !== 'game')) {
+    const row = leadPat[bar], l = row ? row[i] : null;
+    if (l !== null && l !== undefined && on('lead') && (inten >= 2 || this.theme !== 'game')) {
       const deg = sectionB && this.theme !== 'menu' ? l + 2 : l;
       let len = 1;
-      while (len < 6 && i + len < 16 && s.lead[bar][i + len] === null) len++;
-      this.lead(mtof(this.note(deg, 1)), t, sd * Math.min(len, 4) * 0.95);
+      while (len < 6 && i + len < 16 && row[i + len] === null) len++;
+      this.lead(mtof(this.note(deg, 1 + leadOct)), t, sd * Math.min(len, 4) * 0.95);
     }
     // drums
-    if (this.on('drums') && (inten >= 1 || this.theme !== 'game')) {
-      if (s.drums.k[i] === 'x') this.kick(t);
-      if (s.drums.s[i] === 'x' && inten >= 1) this.snare(t + swing);
-      if (s.drums.h[i] === 'x' && (inten >= 2 || i % 4 === 0)) this.hat(t + swing, i % 4 === 2 ? 0.06 : 0.035, false);
+    if (on('drums') && (inten >= 1 || this.theme !== 'game')) {
+      if (drums.k[i] === 'x') this.kick(t);
+      if (drums.s[i] === 'x' && inten >= 1) this.snare(t + swing);
+      if (drums.h[i] === 'x' && (inten >= 2 || i % 4 === 0)) this.hat(t + swing, i % 4 === 2 ? 0.06 : 0.035, false);
       if (inten >= 2 && i % 8 === 6) this.hat(t, 0.04, true);
       if (inten >= 2 && i % 2 === 1) this.shaker(t + swing);
       if (inten >= 3 && i % 16 === 12 && barAll % 2 === 1) { this.tom(t, 180); this.tom(t + sd, 140); this.tom(t + sd * 2, 110); }
-      if (i === 0 && barAll % n === 0 && inten >= 1) this.crash(t);
+      if (i === 0 && sectionStart && inten >= 1 && this.theme !== 'menu') this.crash(t);
     }
   }
 
