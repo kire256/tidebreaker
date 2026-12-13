@@ -19,6 +19,7 @@ jobs:
     if: vars.ITCH_USER != '' && vars.ITCH_GAME != ''
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         edition: [full, demo]
     env:
@@ -29,6 +30,12 @@ jobs:
         shell: bash
         run: |
           if [ -z "$BUTLER_API_KEY" ]; then echo "No BUTLER_API_KEY secret yet; skipping the upload."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+          # accept a plain name or a full page address in the variables
+          ITCH_USER_RAW="${{ vars.ITCH_USER }}"; ITCH_GAME_RAW="${{ vars.ITCH_GAME }}"
+          U="${ITCH_USER_RAW#https://}"; U="${U#http://}"; U="${U%%.itch.io*}"; U="${U%/}"
+          G="${ITCH_GAME_RAW%/}"; G="${G##*/}"
+          echo "user=$U" >> "$GITHUB_OUTPUT"; echo "game=$G" >> "$GITHUB_OUTPUT"
+          echo "Uploading to $U/$G"
 
       - uses: actions/checkout@v4
         if: steps.key.outputs.ok == 'true'
@@ -53,7 +60,7 @@ jobs:
           TB_EDITION: ${{ matrix.edition }}
           TB_SUFFIX: ${{ matrix.edition == 'demo' && '-Demo' || '' }}
           TB_STORE: itch
-          TB_STORE_URL: https://${{ vars.ITCH_USER }}.itch.io/${{ vars.ITCH_GAME }}
+          TB_STORE_URL: https://${{ steps.key.outputs.user }}.itch.io/${{ steps.key.outputs.game }}
         run: |
           npm ci --no-audit --no-fund
           npm run dist:win
@@ -66,7 +73,7 @@ jobs:
           unzip -q butler.zip -d butler
           VERSION="$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
           CHANNEL=${{ matrix.edition == 'demo' && 'windows-demo' || 'windows' }}
-          ./butler/butler.exe push desktop/release/win-unpacked "${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME }}:$CHANNEL" --userversion "$VERSION"
+          ./butler/butler.exe push desktop/release/win-unpacked "${{ steps.key.outputs.user }}/${{ steps.key.outputs.game }}:$CHANNEL" --userversion "$VERSION"
 
   html5:
     if: vars.ITCH_USER != '' && vars.ITCH_GAME != ''
@@ -78,6 +85,12 @@ jobs:
         id: key
         run: |
           if [ -z "$BUTLER_API_KEY" ]; then echo "No BUTLER_API_KEY secret yet; skipping the upload."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+          # accept a plain name or a full page address in the variables
+          ITCH_USER_RAW="${{ vars.ITCH_USER }}"; ITCH_GAME_RAW="${{ vars.ITCH_GAME }}"
+          U="${ITCH_USER_RAW#https://}"; U="${U#http://}"; U="${U%%.itch.io*}"; U="${U%/}"
+          G="${ITCH_GAME_RAW%/}"; G="${G##*/}"
+          echo "user=$U" >> "$GITHUB_OUTPUT"; echo "game=$G" >> "$GITHUB_OUTPUT"
+          echo "Uploading to $U/$G"
 
       - uses: actions/checkout@v4
         if: steps.key.outputs.ok == 'true'
@@ -93,7 +106,7 @@ jobs:
         env:
           VITE_TB_EDITION: demo
           VITE_TB_STORE: itch
-          VITE_TB_STORE_URL: https://${{ vars.ITCH_USER }}.itch.io/${{ vars.ITCH_GAME }}
+          VITE_TB_STORE_URL: https://${{ steps.key.outputs.user }}.itch.io/${{ steps.key.outputs.game }}
         run: |
           npm ci
           npm run build:single
@@ -104,4 +117,4 @@ jobs:
           curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default || curl -sSfL -o butler.zip https://broth.itch.ovh/butler/linux-amd64/LATEST/archive/default
           unzip -q butler.zip -d butler && chmod +x butler/butler
           VERSION="$(node -p "require('./package.json').version")-${GITHUB_RUN_NUMBER}"
-          ./butler/butler push dist-single "${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME }}:html5-demo" --userversion "$VERSION"
+          ./butler/butler push dist-single "${{ steps.key.outputs.user }}/${{ steps.key.outputs.game }}:html5-demo" --userversion "$VERSION"
