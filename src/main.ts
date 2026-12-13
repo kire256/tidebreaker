@@ -1,6 +1,7 @@
 import { Game } from './game';
 import { DebugPanel } from './debug';
 import { setupDisplay, desktop } from './display';
+import { setupCyclers, refreshCyclers, cycleSelect } from './cycler';
 import { license } from './license';
 import { openExternal, BOOK_URL } from './links';
 import { store } from './util';
@@ -31,6 +32,7 @@ function syncMenu() {
   $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
   const best = Number(store.get('tidebreaker.best', '0') || 0);
   $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
+  refreshCyclers();
 }
 // difficulty: segmented buttons on the operation screen
 const DIFF_TAGS: Record<string, string> = {
@@ -175,6 +177,7 @@ $('btn-ach').addEventListener('click', openAch);
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 setupDisplay(game);
+setupCyclers();
 document.querySelectorAll<HTMLElement>('.book-link').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openExternal(BOOK_URL); }));
 // Steam build: mirror achievements earned before (or offline) to Steam
 if (desktop?.edition?.steam) for (const id of Object.keys(game.ach.data.unlocked)) desktop.unlockAchievement?.(id);
@@ -205,11 +208,12 @@ const nav = (() => {
   const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
     .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
   const focus = (list: HTMLElement[]) => {
-    cur?.classList.remove('gp-focus');
+    clear(); // the highlight can sit on a control's label, so clear every highlighted element
+    (document.activeElement as HTMLElement | null)?.blur?.(); // and drop any mouse/keyboard focus ring so only one item looks selected
     idx = (idx + list.length) % list.length;
     cur = list[idx];
     const target = cur.closest('label') as HTMLElement ?? cur;
-    target.classList.add('gp-focus'); cur = target === cur ? cur : cur;
+    target.classList.add('gp-focus');
     (target as any).scrollIntoView?.({ block: 'nearest' });
   };
   const clear = () => { document.querySelectorAll('.gp-focus').forEach((e) => e.classList.remove('gp-focus')); };
@@ -222,7 +226,8 @@ const nav = (() => {
     else if (dir === 'down') { idx++; focus(list); }
     else if (dir === 'left' || dir === 'right') {
       const s = dir === 'left' ? -1 : 1;
-      if (el instanceof HTMLInputElement && el.type === 'range') { el.value = String(Math.min(1, Math.max(0, Number(el.value) + s * 0.05))); el.dispatchEvent(new Event('input')); }
+      if (el.classList.contains('cycler')) { const sel = el.previousElementSibling; if (sel instanceof HTMLSelectElement) cycleSelect(sel, s); }
+      else if (el instanceof HTMLInputElement && el.type === 'range') { el.value = String(Math.min(1, Math.max(0, Number(el.value) + s * 0.05))); el.dispatchEvent(new Event('input')); }
       else if (el instanceof HTMLSelectElement) { el.selectedIndex = (el.selectedIndex + s + el.options.length) % el.options.length; el.dispatchEvent(new Event('change')); }
       else if (el.tagName === 'BUTTON') { idx += s; focus(list); }
     } else if (dir === 'a') {

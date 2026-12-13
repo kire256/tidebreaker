@@ -339,3 +339,8 @@ body.touch .controls > div.kb-only { display: none; }
 
 #diff-seg button.locked { opacity: 0.5; }
 #diff-seg button small { display: block; font-size: 8px; letter-spacing: 0.12em; opacity: 0.85; margin-top: 1px; }
+
+/* gamepad-friendly value pickers that replace dropdowns */
+button.cycler { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; padding: 7px 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; background: rgba(20, 45, 65, 0.85); border: 1px solid rgba(160, 210, 240, 0.35); box-shadow: none; color: #e8f4fa; border-radius: 6px; }
+button.cycler .cy-arrow { color: #f08a24; font-size: 11px; padding: 0 6px; }
+button.cycler .cy-val { flex: 1; text-align: center; }
