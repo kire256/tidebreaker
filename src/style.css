@@ -324,3 +324,15 @@ body.touch .controls > div.kb-only { display: none; }
 .full-btns button { margin: 0; font-size: 13px; padding: 8px 14px; }
 #full-msg { min-height: 1.2em; margin-top: 6px; color: #f0c674; font-size: 12px; }
 #btn-restore-opt { display: block; margin: 4px auto; }
+
+/* more from the creator */
+.book-card { display: flex; gap: 14px; align-items: center; margin: 14px auto 4px; padding: 10px 12px; max-width: 460px; background: rgba(20, 45, 65, 0.55); border: 1px solid rgba(160, 210, 240, 0.25); border-radius: 8px; text-align: left; }
+.book-cover { width: 64px; height: auto; border-radius: 3px; box-shadow: 0 2px 10px rgba(0,0,0,0.5); flex: none; }
+.book-kicker { font-size: 10px; letter-spacing: 0.16em; color: #8fb3c8; }
+.book-title { font-size: 16px; font-weight: 800; color: #e8f4fa; margin: 2px 0; }
+.book-by { font-size: 12px; color: #a9c6d6; margin-bottom: 8px; }
+.book-card button.book-link { margin: 0; font-size: 11px; padding: 6px 12px; }
+.db-book { font-size: 12px; color: #8fb3c8; margin-top: 8px; display: none; }
+#debrief.victory .db-book { display: block; }
+.db-book a { color: #f0c674; }
+@media (max-height: 520px) { .book-card { margin: 8px auto 2px; padding: 6px 10px; } .book-cover { width: 44px; } }

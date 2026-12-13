@@ -62,7 +62,15 @@ function create() {
   win.on('resized', remember); win.on('moved', remember);
   // OS-driven fullscreen changes (e.g. the window manager) keep the menu in sync
   win.on('leave-full-screen', () => { if (cfg.mode === 'fullscreen') { cfg.mode = 'windowed'; save(); notify(); } });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // web links (e.g. the creator's book) open in the Steam overlay or the default browser, never inside the game window
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) {
+      let done = false;
+      if (steam) { try { steam.overlay.activateToWebPage(url); done = true; } catch { /* overlay unavailable */ } }
+      if (!done) shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 }
 

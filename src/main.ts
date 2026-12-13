@@ -2,6 +2,7 @@ import { Game } from './game';
 import { DebugPanel } from './debug';
 import { setupDisplay, desktop } from './display';
 import { license } from './license';
+import { openExternal, BOOK_URL } from './links';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
@@ -154,6 +155,7 @@ $('btn-ach').addEventListener('click', openAch);
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 setupDisplay(game);
+document.querySelectorAll<HTMLElement>('.book-link').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openExternal(BOOK_URL); }));
 // Steam build: mirror achievements earned before (or offline) to Steam
 if (desktop?.edition?.steam) for (const id of Object.keys(game.ach.data.unlocked)) desktop.unlockAchievement?.(id);
 const debugPanel = new DebugPanel(game, () => nav.reset());
