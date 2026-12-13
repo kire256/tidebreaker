@@ -8,6 +8,7 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { ACHIEVEMENTS } from './achievements';
 import { OPERATIONS } from './sim';
+import { playVyvyxIntro } from './vyvyx/vyvyx-intro.js';
 
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
@@ -63,10 +64,19 @@ function syncSoundHint() {
   if (running) for (const ev of UNLOCK_EVENTS) window.removeEventListener(ev, startMenuMusic, true);
 }
 const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'mousedown'];
-for (const ev of UNLOCK_EVENTS) window.addEventListener(ev, startMenuMusic, true);
-startMenuMusic();
-game.audio.ctx?.addEventListener('statechange', syncSoundHint);
-setTimeout(syncSoundHint, 600);
+function startMenuAudio() {
+  for (const ev of UNLOCK_EVENTS) window.addEventListener(ev, startMenuMusic, true);
+  startMenuMusic();
+  game.audio.ctx?.addEventListener('statechange', syncSoundHint);
+  setTimeout(syncSoundHint, 600);
+}
+// ---- Vyvyx studio intro (about 3 s, any input skips), then the title screen and its music ----
+if (new URLSearchParams(location.search).has('nointro')) { document.getElementById('vyvyx-cover')?.remove(); startMenuAudio(); }
+else {
+  game.audio.init();
+  playVyvyxIntro({ audioContext: game.audio.ctx ?? null, volume: 0.6 * game.settings.sfx, audio: game.settings.sfx > 0, cover: 'vyvyx-cover' })
+    .then(startMenuAudio);
+}
 
 $('btn-play').addEventListener('click', () => {
   startMenuMusic();
