@@ -5,10 +5,11 @@ import { Jet, Factory } from './entities';
 import { Compound } from './rescue';
 import { FORWARD_PAD } from './player';
 import { wrapDist } from './world';
+import { license } from './license';
 
 export interface Cheats { god: boolean; ammo: boolean; freeze: boolean }
 
-type Item = { label: string; toggle?: keyof Cheats; run?: () => string | void; resume?: boolean };
+type Item = { label: string; toggle?: keyof Cheats; run?: () => string | void; resume?: boolean; free?: boolean };
 
 export class DebugPanel {
   el: HTMLElement;
@@ -56,6 +57,9 @@ export class DebugPanel {
         { label: 'Start a storm', run: () => { const w = g.weather; w.raining = true; w.target = 1; w.timer = 120; w.onChange?.(true, true); return 'Storm rolling in'; } },
         { label: 'Clear skies', run: () => { const w = g.weather; w.raining = false; w.target = 0; w.timer = 200; w.onChange?.(false, false); return 'Clearing'; } },
       ]],
+      ['Full version (Android purchase)', [
+        { label: 'Cycle: auto / free / full', free: true, run: () => { const order = ['auto', 'free', 'full'] as const; const m = order[(order.indexOf(license.debug) + 1) % 3]; license.setDebug(m); return `Full version: ${m === 'auto' ? 'auto (real purchase state)' : m === 'free' ? 'forced FREE (preview the locks)' : 'forced FULL'}`; } },
+      ]],
       ['Teleport', [
         { label: 'Forward pad', run: () => this.tp(FORWARD_PAD.x + 30, FORWARD_PAD.z) },
         { label: 'Nearest foundry', run: () => { const f = this.nearest(this.foundries()); return f ? this.tp(f.x + 90, f.z + 90) : 'No foundries left'; } },
@@ -100,7 +104,7 @@ export class DebugPanel {
   private use(it: Item, b: HTMLButtonElement) {
     const g = this.g;
     if (g.state !== 'paused') return;
-    g.markDebug();
+    if (!it.free) g.markDebug();
     let msg: string | void = '';
     if (it.toggle) {
       g.cheats[it.toggle] = !g.cheats[it.toggle];

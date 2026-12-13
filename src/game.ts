@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
 import type { Cheats } from './debug';
 import type { HudWidth } from './display';
+import { license } from './license';
+import { maybeAskForReview } from './review';
 import { Rescue, Compound } from './rescue';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
@@ -296,7 +298,7 @@ export class Game {
     if (!this.staticBuilt) this.buildStatic();
     clearDynamicFootprints();
 
-    this.op = this.opUnlocked(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
+    this.op = this.opPlayable(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
     this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
     this.carrierSunk = false;
     this.debugUsed = this.cheats.god || this.cheats.ammo || this.cheats.freeze; this.ach.blocked = this.debugUsed;
@@ -366,6 +368,8 @@ export class Game {
   /** highest operation won so far (0 = none) */
   get opsWon() { return Number(store.get('tidebreaker.opsWon', '0')) || 0; }
   opUnlocked(id: number) { return id >= 1 && id <= OPERATIONS.length && id <= this.opsWon + 1; }
+  /** unlocked by progress, and included in this copy of the game (Android free version: operation 1 only) */
+  opPlayable(id: number) { return this.opUnlocked(id) && license.opAllowed(id); }
 
   // ---------------------------------------------------------------------------
   // Projectiles & combat
@@ -732,7 +736,7 @@ export class Game {
     if (this.op.id === 3) a.unlock('iron_crown');
     const newlyUnlocked = this.op.id > this.opsWon && this.op.id < OPERATIONS.length;
     if (this.op.id > this.opsWon) store.set('tidebreaker.opsWon', String(this.op.id));
-    if (newlyUnlocked) this.comms.ticker(`NEW OPERATION UNLOCKED: ${OPERATIONS[this.op.id].name.toUpperCase()}`, 'good');
+    if (newlyUnlocked) this.comms.ticker(license.opAllowed(this.op.id + 1) ? `NEW OPERATION UNLOCKED: ${OPERATIONS[this.op.id].name.toUpperCase()}` : `NEXT UP: ${OPERATIONS[this.op.id].name.toUpperCase()}, in the full version`, 'good');
     if (d === 'veteran' || d === 'ace') a.unlock('veteran_win');
     if (d === 'ace') a.unlock('ace_win');
     if (s.deaths === 0) a.unlock('not_a_scratch');
@@ -824,6 +828,7 @@ export class Game {
       <div class="db-rank">RANK: ${this.rank(victory)}</div>`;
     el.classList.add('show');
     el.classList.toggle('victory', victory);
+    if (victory && !this.debugUsed) maybeAskForReview();
     this.hud.show(false);
     this.onDebrief?.();
   }

@@ -77,6 +77,11 @@
       <h2>CHOOSE YOUR OPERATION</h2>
       <div id="ops" class="ops"></div>
       <div id="op-tag" class="op-tag"></div>
+      <div id="full-box" class="full-box" style="display:none">
+        <p>Ember Tide, Iron Crown and future operations are in the <b>full version</b>. One-time purchase, no ads.</p>
+        <div class="full-btns"><button id="btn-buy-full">UNLOCK FULL VERSION</button><button id="btn-restore" class="ghost">RESTORE PURCHASE</button></div>
+        <div id="full-msg"></div>
+      </div>
       <div class="seg-label">DIFFICULTY</div>
       <div class="seg" id="diff-seg"><button data-diff="recruit">RECRUIT</button><button data-diff="veteran">VETERAN</button><button data-diff="ace">ACE</button></div>
       <div class="diff-tag" id="diff-tag"></div>
@@ -123,6 +128,7 @@
       <label class="slider">Sound effects <input type="range" id="opt-sfx" min="0" max="1" step="0.05" /><span class="val" id="val-sfx"></span></label>
       <label class="check">Screen shake <input type="checkbox" id="opt-shake" /></label>
       <label class="check">Vibration <input type="checkbox" id="opt-vibe" /></label>
+      <button id="btn-restore-opt" class="ghost" style="display:none">RESTORE PURCHASE</button>
       <label class="check">Controller button guide <input type="checkbox" id="opt-padguide" /></label>
       <label class="select">Display
         <select id="opt-window"><option value="windowed">Windowed</option><option value="fullscreen">Fullscreen</option><option value="borderless">Borderless fullscreen</option></select>

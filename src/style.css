@@ -317,3 +317,10 @@ body.touch .controls > div.kb-only { display: none; }
 #pad-guide i.tr { border-radius: 5px; background: #4a5864; }
 #pad-guide i.st { background: #23303a; border: 2px solid #8fb3c8; }
 @media (max-width: 900px), (max-height: 520px) { #pad-guide { transform: scale(0.62); transform-origin: bottom left; left: 8px; bottom: 30px; } }
+
+.full-box { margin: 6px auto 10px; padding: 10px 14px; max-width: 520px; border: 1px solid rgba(240, 138, 36, 0.45); border-radius: 8px; background: rgba(240, 138, 36, 0.08); font-size: 13px; color: #d7e8f1; }
+.full-box p { margin: 0 0 8px; }
+.full-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.full-btns button { margin: 0; font-size: 13px; padding: 8px 14px; }
+#full-msg { min-height: 1.2em; margin-top: 6px; color: #f0c674; font-size: 12px; }
+#btn-restore-opt { display: block; margin: 4px auto; }

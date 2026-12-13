@@ -1,6 +1,7 @@
 import { Game } from './game';
 import { DebugPanel } from './debug';
 import { setupDisplay } from './display';
+import { license } from './license';
 import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
@@ -77,6 +78,7 @@ $('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));
 const opBtns = OPERATIONS.map((op) => {
   const b = document.createElement('button');
   b.addEventListener('click', () => {
+    if (!license.opAllowed(op.id)) { $('full-msg').textContent = 'This operation is part of the full version.'; return; }
     if (!game.opUnlocked(op.id)) { $('op-tag').textContent = `Win Operation ${OPERATIONS[op.id - 2].name} to unlock.`; return; }
     game.settings.op = op.id; game.saveSettings(); renderOps();
   });
@@ -85,14 +87,23 @@ const opBtns = OPERATIONS.map((op) => {
 });
 function renderOps() {
   const won = game.opsWon;
-  if (!game.opUnlocked(game.settings.op)) game.settings.op = 1;
+  if (!game.opPlayable(game.settings.op)) game.settings.op = 1;
   OPERATIONS.forEach((op, i) => {
-    const b = opBtns[i], locked = !game.opUnlocked(op.id);
+    const paid = !license.opAllowed(op.id), locked = paid || !game.opUnlocked(op.id), b = opBtns[i];
     b.className = 'op' + (op.id === game.settings.op ? ' sel' : '') + (locked ? ' locked' : '') + (op.id <= won ? ' won' : '');
-    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
+    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? 'FULL VERSION' : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
   });
   $('op-tag').textContent = OPERATIONS[game.settings.op - 1].tagline;
+  $('full-box').style.display = license.full ? 'none' : '';
+  $('btn-buy-full').textContent = `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
+  $('btn-restore-opt').style.display = license.store ? '' : 'none';
 }
+const fullMsg = (m: string) => { if (m) $('full-msg').textContent = m; };
+$('btn-buy-full').addEventListener('click', async () => { $('full-msg').textContent = ''; fullMsg(await license.buy()); renderOps(); });
+$('btn-restore').addEventListener('click', async () => { fullMsg(await license.restore()); renderOps(); });
+$('btn-restore-opt').addEventListener('click', async (e) => { const b = e.target as HTMLButtonElement, t = b.textContent; b.textContent = (await license.restore()).toUpperCase(); setTimeout(() => { b.textContent = t; }, 3500); renderOps(); });
+license.onChange = () => renderOps();
+license.init();
 syncMenu();
 
 $('opt-ctrl').addEventListener('change', (e) => { game.settings.controls = (e.target as HTMLSelectElement).value as any; game.saveSettings(); });
