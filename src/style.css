@@ -40,7 +40,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; fon
 #status-line.warn { color: #ff8a6a; animation: pulse 0.8s infinite; }
 #missile-warn { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); color: #ff3a2a; font-weight: 900; letter-spacing: 0.4em; font-size: 18px; opacity: 0; border: 2px solid #ff3a2a; padding: 2px 12px; border-radius: 4px; }
 #missile-warn.show { opacity: 1; animation: pulse 0.3s infinite; }
-#vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 20, 0.6) 100%); transition: opacity 0.1s; }
+#vignette { position: fixed; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 20, 0.6) 100%); transition: opacity 0.1s; }
 #rtb-arrow { position: absolute; display: none; color: #7fd3ff; font-size: 30px; text-shadow: 0 0 8px #000; }
 #rtb-arrow span { display: none; }
 #rtb-arrow.show { display: block; animation: pulse 0.8s infinite; }
@@ -307,7 +307,7 @@ body.touch .controls > div.kb-only { display: none; }
 #btn-debug-back { position: sticky; bottom: 0; }
 
 /* controller button guide (lower left, while a gamepad is in use) */
-#pad-guide { position: absolute; left: 14px; bottom: 46px; display: none; flex-direction: column; gap: 4px; padding: 8px 12px 8px 10px; background: rgba(5, 12, 20, 0.55); border: 1px solid rgba(160, 210, 240, 0.2); border-radius: 8px; font-size: 12px; color: #cfe6f2; letter-spacing: 0.04em; }
+#pad-guide { position: absolute; right: 14px; bottom: 46px; display: none; flex-direction: column; gap: 4px; padding: 8px 12px 8px 10px; background: rgba(5, 12, 20, 0.55); border: 1px solid rgba(160, 210, 240, 0.2); border-radius: 8px; font-size: 12px; color: #cfe6f2; letter-spacing: 0.04em; }
 #pad-guide.show { display: flex; }
 #pad-guide div { display: flex; align-items: center; gap: 4px; }
 #pad-guide span { margin-left: 6px; }
@@ -316,7 +316,7 @@ body.touch .controls > div.kb-only { display: none; }
 #pad-guide i.a { background: #3c9a3c; } #pad-guide i.b { background: #c8382c; } #pad-guide i.x { background: #2f6fc8; } #pad-guide i.y { background: #c8a02a; color: #1a1a1a; }
 #pad-guide i.tr { border-radius: 5px; background: #4a5864; }
 #pad-guide i.st { background: #23303a; border: 2px solid #8fb3c8; }
-@media (max-width: 900px), (max-height: 520px) { #pad-guide { transform: scale(0.62); transform-origin: bottom left; left: 8px; bottom: 30px; } }
+@media (max-width: 900px), (max-height: 520px) { #pad-guide { transform: scale(0.62); transform-origin: bottom right; right: 8px; bottom: 30px; } }
 
 .full-box { margin: 6px auto 10px; padding: 10px 14px; max-width: 520px; border: 1px solid rgba(240, 138, 36, 0.45); border-radius: 8px; background: rgba(240, 138, 36, 0.08); font-size: 13px; color: #d7e8f1; }
 .full-box p { margin: 0 0 8px; }

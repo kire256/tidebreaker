@@ -1,7 +1,7 @@
 import { FORWARD_PAD } from './player';
 import * as THREE from 'three';
 import type { Game } from './game';
-import { heightAt, WORLD_HALF, CARRIER_POS, ISLANDS } from './world';
+import { heightAt, WORLD_HALF, CARRIER_POS, ISLANDS, wrapDelta } from './world';
 import { fmtTime, clamp } from './util';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -154,11 +154,20 @@ export class HUD {
     const g = this.g, p = g.player;
     const el = $('rtb-arrow');
     const need = (p.bombs === 0 || p.hp < 35) && p.state === 'flying' && g.state === 'playing';
-    const v = new THREE.Vector3(CARRIER_POS.x, 14, CARRIER_POS.z - 20).project(g.camera);
-    const onScreen = Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9;
+    // Aim at the real landing spot (carrier deck, or Palm Cay once it is gone), taking the shortest way
+    // round the wrapping map, so the arrow, the minimap and the flight path all agree.
+    const pad = p.basePad();
+    const tx = p.x + wrapDelta(p.x, pad.x), tz = p.z + wrapDelta(p.z, pad.z);
+    const v = new THREE.Vector3(tx, pad.y, tz).project(g.camera);
+    const onScreen = v.z < 1 && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9;
     if (!need || onScreen) { el.classList.remove('show'); return; }
     el.classList.add('show');
-    const a = Math.atan2(-v.y, v.x);
+    const label = el.querySelector('span'); if (label) label.textContent = pad.carrier ? 'MERIDIAN' : 'PALM CAY';
+    // Screen direction from a short step toward the target, which stays in front of the camera.
+    const d = Math.hypot(tx - p.x, tz - p.z) || 1, step = Math.min(d, 40);
+    const a0 = new THREE.Vector3(p.x, p.alt, p.z).project(g.camera);
+    const a1 = new THREE.Vector3(p.x + (tx - p.x) / d * step, p.alt, p.z + (tz - p.z) / d * step).project(g.camera);
+    const a = Math.atan2(-(a1.y - a0.y), (a1.x - a0.x) * g.camera.aspect);
     const r = 0.42;
     const x = 50 + Math.cos(a) * r * 100, y = 50 + Math.sin(a) * r * 100;
     el.style.left = `${x}%`; el.style.top = `${y}%`;
