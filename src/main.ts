@@ -40,10 +40,19 @@ const DIFF_TAGS: Record<string, string> = {
 };
 const diffBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('#diff-seg button'));
 function renderDiff() {
-  for (const b of diffBtns) b.classList.toggle('sel', b.dataset.diff === game.settings.difficulty);
+  if (!license.diffAllowed(game.settings.difficulty)) game.settings.difficulty = 'veteran';
+  for (const b of diffBtns) {
+    const locked = !license.diffAllowed(b.dataset.diff!);
+    b.classList.toggle('sel', b.dataset.diff === game.settings.difficulty);
+    b.classList.toggle('locked', locked);
+    b.innerHTML = b.dataset.diff!.toUpperCase() + (locked ? `<small>${license.steamDemo ? 'FULL GAME' : 'FULL VERSION'}</small>` : '');
+  }
   $('diff-tag').textContent = DIFF_TAGS[game.settings.difficulty] ?? '';
 }
-for (const b of diffBtns) b.addEventListener('click', () => { game.settings.difficulty = b.dataset.diff!; game.saveSettings(); renderDiff(); });
+for (const b of diffBtns) b.addEventListener('click', () => {
+  if (!license.diffAllowed(b.dataset.diff!)) { $('full-msg').textContent = license.steamDemo ? 'Ace difficulty is in the full game on Steam.' : 'Ace difficulty is part of the full version.'; return; }
+  game.settings.difficulty = b.dataset.diff!; game.saveSettings(); renderDiff();
+});
 
 // title screen -> submenus
 const playEl = $('play'), howtoEl = $('howto');
@@ -108,7 +117,8 @@ function renderOps() {
   $('full-box').style.display = license.full ? 'none' : '';
   $('btn-buy-full').textContent = license.steamDemo ? 'GET THE FULL GAME ON STEAM' : `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
   $('btn-restore').style.display = license.steamDemo ? 'none' : '';
-  $('full-text').innerHTML = license.steamDemo ? 'This is the free demo. Ember Tide, Iron Crown and future operations are in the <b>full game</b> on Steam.' : 'Ember Tide, Iron Crown and future operations are in the <b>full version</b>. One-time purchase, no ads.';
+  $('full-text').innerHTML = license.steamDemo ? 'This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on Steam.' : 'Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.';
+  renderDiff();
   $('btn-restore-opt').style.display = license.store ? '' : 'none';
 }
 const fullMsg = (m: string) => { if (m) $('full-msg').textContent = m; };

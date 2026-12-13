@@ -299,7 +299,8 @@ export class Game {
     clearDynamicFootprints();
 
     this.op = this.opPlayable(this.settings.op) ? OPERATIONS[this.settings.op - 1] : OPERATIONS[0];
-    this.diff = combine(DIFFICULTIES[this.settings.difficulty] ?? DIFFICULTIES.veteran, this.op);
+    const dk = license.diffAllowed(this.settings.difficulty) ? this.settings.difficulty : 'veteran';
+    this.diff = combine(DIFFICULTIES[dk] ?? DIFFICULTIES.veteran, this.op);
     this.carrierSunk = false;
     this.debugUsed = this.cheats.god || this.cheats.ammo || this.cheats.freeze; this.ach.blocked = this.debugUsed;
     if (this.vigil) { this.vigil.group.removeFromParent(); this.vigil = null; }
@@ -730,7 +731,7 @@ export class Game {
   }
 
   startVictory() {
-    const a = this.ach, s = this.stats, d = this.settings.difficulty;
+    const a = this.ach, s = this.stats, d = license.diffAllowed(this.settings.difficulty) ? this.settings.difficulty : 'veteran';
     if (this.op.id === 1) a.unlock('tidebreaker');
     if (this.op.id === 2) a.unlock('ember_tide');
     if (this.op.id === 3) a.unlock('iron_crown');

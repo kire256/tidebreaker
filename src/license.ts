@@ -28,6 +28,8 @@ class License {
   }
   /** operation 1 is free; the rest need the full version */
   opAllowed(id: number) { return id === 1 || this.full; }
+  /** Recruit and Veteran are free; Ace needs the full version */
+  diffAllowed(d: string) { return d !== 'ace' || this.full; }
 
   async init() {
     if (!this.store) return;

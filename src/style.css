@@ -336,3 +336,6 @@ body.touch .controls > div.kb-only { display: none; }
 #debrief.victory .db-book { display: block; }
 .db-book a { color: #f0c674; }
 @media (max-height: 520px) { .book-card { margin: 8px auto 2px; padding: 6px 10px; } .book-cover { width: 44px; } }
+
+#diff-seg button.locked { opacity: 0.5; }
+#diff-seg button small { display: block; font-size: 8px; letter-spacing: 0.12em; opacity: 0.85; margin-top: 1px; }
