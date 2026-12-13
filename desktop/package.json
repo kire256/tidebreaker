@@ -9,7 +9,8 @@
   "scripts": {
     "prepare-app": "node prepare.cjs",
     "start": "node prepare.cjs && electron .",
-    "dist:win": "node prepare.cjs && electron-builder --win --publish never"
+    "dist:win": "node prepare.cjs && electron-builder --win --publish never",
+    "dist:linux": "node prepare.cjs && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -54,7 +55,29 @@
     },
     "asarUnpack": [
       "node_modules/steamworks.js/**"
-    ]
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "executableName": "tidebreaker",
+      "synopsis": "Helicopter raid on the Cinder Reach",
+      "artifactName": "Tidebreaker${env.TB_SUFFIX}-${version}.${ext}"
+    },
+    "publish": []
   },
   "dependencies": {
     "steamworks.js": "^0.4.0"

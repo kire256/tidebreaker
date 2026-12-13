@@ -6,6 +6,15 @@
 const { app, BrowserWindow, ipcMain, screen, Menu, shell } = require('electron');
 const fs = require('fs'), path = require('path');
 
+// Linux / SteamOS: the AppImage and the itch.io folder can't rely on Chromium's SUID sandbox helper, and the game
+// only ever loads its own bundled page (external links open in the system browser), so run without it.
+// Handhelds in SteamOS Game Mode (gamescope) get a larger UI so the HUD reads well on an 7-9" screen.
+const handheld = process.platform === 'linux' && !!(process.env.SteamDeck === '1' || process.env.SteamOS === '1' || process.env.GAMESCOPE_WAYLAND_DISPLAY || /gamescope/i.test(process.env.XDG_CURRENT_DESKTOP || ''));
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('no-sandbox');
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+}
+
 const cfgFile = path.join(app.getPath('userData'), 'display.json');
 let cfg = { mode: 'fullscreen', bounds: null };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(cfgFile, 'utf8')) }; } catch { /* first run */ }
@@ -26,7 +35,7 @@ if (steamId) {
     console.log('Steam ready for', steam.localplayer.getName());
   } catch (e) { steam = null; console.log('Running without Steam:', e?.message ?? e); }
 }
-ipcMain.on('edition:get', (e) => { e.returnValue = { ...edition, steam: !!steam }; });
+ipcMain.on('edition:get', (e) => { e.returnValue = { ...edition, steam: !!steam, handheld }; });
 ipcMain.handle('steam:achievement', (_e, id) => {
   if (!steam || typeof id !== 'string') return false;
   try { return steam.achievement.isActivated(id) || steam.achievement.activate(id); } catch { return false; }
@@ -58,6 +67,7 @@ function create() {
   });
   built = frameless;
   win.setMenuBarVisibility(false);
+  if (handheld) win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(1.25));
   win.once('ready-to-show', () => { applyMode(); win.show(); });
   const remember = () => { if (cfg.mode === 'windowed' && !win.isFullScreen() && !win.isMaximized()) { cfg.bounds = win.getBounds(); save(); } };
   win.on('resized', remember); win.on('moved', remember);

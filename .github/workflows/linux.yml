@@ -1,0 +1,54 @@
+name: Linux build
+
+# Builds the Linux desktop app (SteamOS / Steam Deck / Legion Go friendly) on every push to main, in two editions:
+#   full - the complete game (Steam full game, or a plain installer)
+#   demo - the free Steam demo (Operation 1, with a link to the full game)
+# Each edition gives an AppImage (double-click to run, or add it to Steam as a non-Steam game) and a "steam" folder
+# archive to upload as a Steam depot.
+# Steam app ids come from repository variables STEAM_APP_ID and STEAM_DEMO_APP_ID (optional; without
+# them the builds simply run without Steam). Download everything from the run's "Artifacts" section.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        edition: [full, demo]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the game
+        run: |
+          npm ci
+          npm run build:single
+
+      - name: Package the desktop app
+        working-directory: desktop
+        env:
+          TB_EDITION: ${{ matrix.edition }}
+          TB_SUFFIX: ${{ matrix.edition == 'demo' && '-Demo' || '' }}
+          TB_STEAM_APP_ID: ${{ matrix.edition == 'demo' && vars.STEAM_DEMO_APP_ID || vars.STEAM_APP_ID }}
+          TB_STEAM_FULL_APP_ID: ${{ vars.STEAM_APP_ID }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run dist:linux
+
+      - name: Archive the Steam depot folder
+        run: tar -czf desktop/release/Tidebreaker-${{ matrix.edition }}-linux-steam-depot.tar.gz -C desktop/release/linux-unpacked .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tidebreaker-linux-${{ matrix.edition }}
+          path: |
+            desktop/release/*.AppImage
+            desktop/release/*-steam-depot.tar.gz
+          if-no-files-found: error
