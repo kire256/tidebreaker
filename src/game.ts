@@ -590,7 +590,7 @@ export class Game {
         this.stats.convoys++;
         if (byPlayer && this.stats.convoys >= 5) this.ach.unlock('convoy_hunter');
         this.comms.ticker(`Combine freighter sunk${(e as any).to === 'shipyard' ? ' — drydock deliveries delayed' : ''}`, 'good');
-        this.comms.say('pilot', ['Freighter going down.', 'Convoy ship sunk.', 'That cargo is feeding the fish now.'], 0, 'convoy', 15);
+        this.comms.say('pilot', ['Freighter going down.', 'Convoy ship sunk.', 'That cargo is feeding the fishes now.'], 0, 'convoy', 15);
         break;
       case 'jet':
       case 'bomber':
