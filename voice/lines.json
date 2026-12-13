@@ -35,14 +35,14 @@
   "text": "Kestrel, a replacement airframe just arrived on deck. You have another life."
  },
  {
-  "id": "f8e7ab17",
+  "id": "7b5e9515",
   "speaker": "pilot",
-  "text": "Foundry is down!"
+  "text": "Foundry's down!"
  },
  {
-  "id": "de1763fd",
+  "id": "15202c63",
   "speaker": "pilot",
-  "text": "Direct hit, the foundry is burning!"
+  "text": "Direct hit. That foundry's burning!"
  },
  {
   "id": "f81fdf90",
@@ -60,9 +60,9 @@
   "text": "Attention Meridian. Every foundry you burn will be rebuilt twice over."
  },
  {
-  "id": "2ba8ec39",
+  "id": "9ddfffc3",
   "speaker": "pilot",
-  "text": "Freighter going down."
+  "text": "Freighter's going down."
  },
  {
   "id": "70e71dea",
@@ -70,9 +70,9 @@
   "text": "Convoy ship sunk."
  },
  {
-  "id": "23b8e9d9",
+  "id": "399707fb",
   "speaker": "pilot",
-  "text": "That cargo is feeding the fishes now."
+  "text": "That cargo's feeding the fishes now."
  },
  {
   "id": "6d875d3b",
@@ -175,9 +175,9 @@
   "text": "Kestrel, Control here, broadcasting from the lifeboats. Every foundry is confirmed destroyed. The Combine is broken."
  },
  {
-  "id": "f8a400b0",
+  "id": "45de5afe",
   "speaker": "pilot",
-  "text": "Copy that, Control. Kestrel coming home to Palm Cay."
+  "text": "Copy that, Control. Kestrel's coming home to Palm Cay."
  },
  {
   "id": "63252783",
@@ -190,9 +190,9 @@
   "text": "Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!"
  },
  {
-  "id": "0ae9e508",
+  "id": "bb52074e",
   "speaker": "pilot",
-  "text": "Copy that, Meridian. Kestrel coming home."
+  "text": "Copy that, Meridian. Kestrel's coming home."
  },
  {
   "id": "46b9e909",
@@ -295,9 +295,9 @@
   "text": "Winchester on bombs. Heading home."
  },
  {
-  "id": "85192c67",
+  "id": "59037ba1",
   "speaker": "pilot",
-  "text": "Out of bombs, returning to Meridian."
+  "text": "Out of bombs. Heading back to the Meridian."
  },
  {
   "id": "1b7253b2",
@@ -305,49 +305,49 @@
   "text": "Flares, flares!"
  },
  {
-  "id": "f1273197",
+  "id": "2679a8ca",
   "speaker": "pilot",
-  "text": "Countermeasures out!"
+  "text": "Popping flares!"
  },
  {
-  "id": "6e041d97",
+  "id": "2fa865c9",
   "speaker": "pilot",
-  "text": "Last flares gone."
+  "text": "That's the last of my flares."
  },
  {
-  "id": "8d1ffaaf",
+  "id": "d34fcc11",
   "speaker": "pilot",
-  "text": "I'm hit bad, need to get back to the boat!"
+  "text": "I'm hit bad. Gotta get back to the boat!"
  },
  {
-  "id": "604e11e0",
+  "id": "7cbf7e2f",
   "speaker": "pilot",
-  "text": "Taking heavy damage!"
+  "text": "Taking heavy fire!"
  },
  {
-  "id": "7789120a",
+  "id": "6f10e9b7",
   "speaker": "pilot",
-  "text": "Hull breach, losing hydraulics!"
+  "text": "Hull's breached. Losing hydraulics!"
  },
  {
-  "id": "c635b721",
+  "id": "b9f38377",
   "speaker": "pilot",
-  "text": "Mayday, mayday! Kestrel is going down!"
+  "text": "Mayday, mayday! Kestrel's going down!"
  },
  {
-  "id": "0f39a6ca",
+  "id": "3498afe6",
   "speaker": "pilot",
-  "text": "I'm going in! Mayday!"
+  "text": "I'm going down. Mayday!"
  },
  {
-  "id": "07b66e78",
+  "id": "b28b2cc5",
   "speaker": "pilot",
-  "text": "Guards are down. Going in low for the civilians."
+  "text": "Guards are down. Dropping in low for the civilians."
  },
  {
-  "id": "0f99abb6",
+  "id": "43bfe0d0",
   "speaker": "pilot",
-  "text": "Cabin is full. Taking this load home first."
+  "text": "Cabin's full. Taking this load back first."
  },
  {
   "id": "e6eaada7",
@@ -355,9 +355,9 @@
   "text": "Civilians aboard. Heading home."
  },
  {
-  "id": "4d63cafa",
+  "id": "24c8276c",
   "speaker": "pilot",
-  "text": "Got them! Bringing them home, Meridian."
+  "text": "Got 'em! Bringing 'em home, Meridian."
  },
  {
   "id": "dee73cd4",

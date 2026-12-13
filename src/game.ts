@@ -579,7 +579,7 @@ export class Game {
         this.hud.bigMessage(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED`, 'good');
         this.ambient.scare(e.x, e.z, 200);
         if (left === 0) { this.startVictory(); return; }
-        this.comms.say('pilot', ['Foundry is down!', 'Direct hit, the foundry is burning!', 'Target destroyed. Scratch one foundry.'], 1);
+        this.comms.say('pilot', ["Foundry's down!", "Direct hit. That foundry's burning!", 'Target destroyed. Scratch one foundry.'], 1);
         if (left === 1) this.comms.say('control', 'Outstanding, Kestrel. One foundry left. Finish it.', 1);
         else if (this.op.id === 1) this.comms.say('control', `Confirmed kill on ${(e as Factory).island.name}. ${left} foundries remain.`, 1);
         else this.comms.say('control', `Confirmed kill. ${left} foundries remain.`, 1);
@@ -590,7 +590,7 @@ export class Game {
         this.stats.convoys++;
         if (byPlayer && this.stats.convoys >= 5) this.ach.unlock('convoy_hunter');
         this.comms.ticker(`Combine freighter sunk${(e as any).to === 'shipyard' ? ' — drydock deliveries delayed' : ''}`, 'good');
-        this.comms.say('pilot', ['Freighter going down.', 'Convoy ship sunk.', 'That cargo is feeding the fishes now.'], 0, 'convoy', 15);
+        this.comms.say('pilot', ["Freighter's going down.", 'Convoy ship sunk.', "That cargo's feeding the fishes now."], 0, 'convoy', 15);
         break;
       case 'jet':
       case 'bomber':
@@ -1079,12 +1079,12 @@ export class Game {
         this.hud.show(false);
         if (this.carrierSunk) {
           this.comms.say('control', 'Kestrel, Control here, broadcasting from the lifeboats. Every foundry is confirmed destroyed. The Combine is broken.', 2);
-          this.comms.say('pilot', 'Copy that, Control. Kestrel coming home to Palm Cay.', 1);
+          this.comms.say('pilot', "Copy that, Control. Kestrel's coming home to Palm Cay.", 1);
           this.buildVigil();
         } else {
           if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian. All six foundries confirmed destroyed. The Combine is broken!', 2);
           else this.comms.say('control', 'Kestrel, Meridian. Every foundry confirmed destroyed. The Combine is finished for good!', 2);
-          this.comms.say('pilot', 'Copy that, Meridian. Kestrel coming home.', 1);
+          this.comms.say('pilot', "Copy that, Meridian. Kestrel's coming home.", 1);
         }
         this.env.frozen = true;
         p.autoTarget = this.homePad();

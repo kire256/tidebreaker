@@ -77,12 +77,12 @@ export class Compound extends Entity {
     if (free && !this.freedSaid) {
       this.freedSaid = true;
       g.comms.ticker(`${this.island.name} guards down: civilians waiting for pickup`, 'good');
-      g.comms.say('pilot', 'Guards are down. Going in low for the civilians.', 0, 'freed', 15);
+      g.comms.say('pilot', "Guards are down. Dropping in low for the civilians.", 0, 'freed', 15);
     }
     const near = dist(p.x, p.z, this.x, this.z) < PICKUP_R && p.state === 'flying' && p.speed < 24;
     if (!free || !near) { this.boardT = 0; return; }
     if (p.passengers >= p.cabin) {
-      g.comms.say('pilot', 'Cabin is full. Taking this load home first.', 0, 'full', 20);
+      g.comms.say('pilot', "Cabin's full. Taking this load back first.", 0, 'full', 20);
       return;
     }
     p.hoverLow = Math.min(1, p.hoverLow + dt * 1.6);
@@ -96,7 +96,7 @@ export class Compound extends Entity {
       g.audio.rearm();
       if (this.hostages === 0 || p.passengers >= p.cabin) {
         g.comms.ticker(`${p.passengers} civilian${p.passengers > 1 ? 's' : ''} aboard Kestrel`, 'good');
-        g.comms.say('pilot', ['Civilians aboard. Heading home.', 'Got them! Bringing them home, Meridian.'], 1, 'aboard', 10);
+        g.comms.say('pilot', ['Civilians aboard. Heading home.', "Got 'em! Bringing 'em home, Meridian."], 1, 'aboard', 10);
       }
     }
   }

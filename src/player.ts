@@ -281,7 +281,7 @@ export class Player {
         g.fire({ kind: 'bomb', team: 'player', x: this.x, y: this.alt - 3, z: this.z, vx: this.vx * 0.7, vy: -2, vz: this.vz * 0.7, life: 4, dmg: 34, y0: 0, y1: 0, dur: 0 });
         g.audio.bombDrop();
         g.stats.bombs++;
-        if (this.bombs === 0) g.comms.say('pilot', ['Winchester on bombs. Heading home.', 'Out of bombs, returning to Meridian.'], 0, 'nobombs', 30);
+        if (this.bombs === 0) g.comms.say('pilot', ['Winchester on bombs. Heading home.', "Out of bombs. Heading back to the Meridian."], 0, 'nobombs', 30);
       } else if (this.bombs === 0) g.hud.flashBombs();
     }
 
@@ -290,8 +290,8 @@ export class Player {
         this.flareCd = 1;
         this.flares--;
         const fooled = g.dropFlares(this.x, this.z, this.vx, this.vz, this.heading);
-        if (fooled > 0) g.comms.say('pilot', ['Flares, flares!', 'Countermeasures out!'], 0, 'flare', 8);
-        if (this.flares === 0) g.comms.say('pilot', 'Last flares gone.', 0, 'noflare', 40);
+        if (fooled > 0) g.comms.say('pilot', ['Flares, flares!', "Popping flares!"], 0, 'flare', 8);
+        if (this.flares === 0) g.comms.say('pilot', "That's the last of my flares.", 0, 'noflare', 40);
       } else if (this.flares === 0) g.hud.flashFlares();
     }
 
@@ -329,7 +329,7 @@ export class Player {
     this.g.shake(0.4);
     this.g.rumble(0.35 + amount / 40, 120);
     this.g.particles.sparks(this.x, this.alt, this.z, 4);
-    if (this.hp < 35) this.g.comms.say('pilot', ["I'm hit bad, need to get back to the boat!", 'Taking heavy damage!', 'Hull breach, losing hydraulics!'], 1, 'lowhp', 20);
+    if (this.hp < 35) this.g.comms.say('pilot', ["I'm hit bad. Gotta get back to the boat!", "Taking heavy fire!", "Hull's breached. Losing hydraulics!"], 1, 'lowhp', 20);
     if (this.hp <= 0) this.crash();
   }
 
@@ -338,7 +338,7 @@ export class Player {
     this.g.rumble(1, 450);
     this.state = 'crashing';
     this.crashT = 0;
-    this.g.comms.say('pilot', ['Mayday, mayday! Kestrel is going down!', "I'm going in! Mayday!"], 2);
+    this.g.comms.say('pilot', ["Mayday, mayday! Kestrel's going down!", "I'm going down. Mayday!"], 2);
     this.g.particles.explosion(this.x, this.alt, this.z, 0.8);
     this.g.audio.explosion(1, 1);
   }
