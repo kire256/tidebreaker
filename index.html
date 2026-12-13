@@ -34,6 +34,8 @@
     <div id="missile-warn">MISSILE</div>
     <div id="rtb-arrow">➤<span>MERIDIAN</span></div>
     <div id="vignette"></div>
+    <div id="tip"></div>
+    <div id="zoom-tag"></div>
     <div id="pad-guide">
       <div><i class="st">L</i><span>Fly</span></div>
       <div><i class="st">R</i><span>Aim</span></div>
@@ -41,7 +43,7 @@
       <div><i class="b">B</i><span>Bomb</span></div>
       <div><i class="tr">LB</i><b>/</b><i class="tr">LT</i><span>Flares</span></div>
       <div><i class="x">X</i><b>/</b><i class="st">L3</i><span>Turbo</span></div>
-      <div><i class="y">Y</i><span>Camera</span></div>
+      <div><i class="y">Y</i><span>Zoom</span></div>
       <div><i class="tr">☰</i><span>Pause</span></div>
     </div>
   </div>
@@ -103,8 +105,8 @@
       </ul>
       <div class="controls">
         <div class="touch-only"><b>Touch</b><span>Drag the left half to fly and the right half to aim (it fires automatically). Tap BOMB, FLARE and TURBO. Landscape works best.</span></div>
-        <div><b>Gamepad</b><span>Left stick flies, right stick aims · A or RT fire · B bomb · LB or LT flares · X or L3 turbo · Start pause</span></div>
-        <div class="kb-only"><b>Keyboard</b><span>W A S D or arrows fly · Space or J fire · B, K, X or Shift bomb · F or L flares · E or Q turbo · C camera · mouse wheel zoom · P or Esc pause · M mute</span></div>
+        <div><b>Gamepad</b><span>Left stick flies, right stick aims · A or RT fire · B bomb · LB or LT flares · X or L3 turbo · Y zoom · Start pause</span></div>
+        <div class="kb-only"><b>Keyboard</b><span>W A S D or arrows fly · Space or J fire · B, K, X or Shift bomb · F or L flares · E or Q turbo · C or mouse wheel zoom · P or Esc pause · M mute</span></div>
       </div>
       <div class="book-card">
         <img class="book-cover" src="./src/img/book-cover.jpg" alt="Couch Potato Chaos cover" />
@@ -140,6 +142,8 @@
       <label class="check">Vibration <input type="checkbox" id="opt-vibe" /></label>
       <button id="btn-restore-opt" class="ghost" style="display:none">RESTORE PURCHASE</button>
       <label class="check">Controller button guide <input type="checkbox" id="opt-padguide" /></label>
+      <label class="check">Gameplay tips <input type="checkbox" id="opt-tips" /></label>
+      <button id="btn-reset-tips" class="ghost">SHOW TIPS AGAIN</button>
       <label class="select">Display
         <select id="opt-window"><option value="windowed">Windowed</option><option value="fullscreen">Fullscreen</option><option value="borderless">Borderless fullscreen</option></select>
       </label>

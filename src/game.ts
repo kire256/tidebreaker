@@ -8,6 +8,7 @@ import { Rescue, Compound } from './rescue';
 import { Audio, distVol } from './audio';
 import { Comms } from './comms';
 import { HUD } from './hud';
+import { Tips } from './tips';
 import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
@@ -38,10 +39,16 @@ export interface Settings {
   quality: 'auto' | 'high' | 'low';
   difficulty: string;
   camera: 'tactical' | 'chase';
+  /** camera zoom level index into ZOOMS (near, normal, far) */
+  zoomLevel: number;
   op: number;
   hudWidth: HudWidth;
   padGuide: boolean;
+  tips: boolean;
 }
+
+/** camera zoom levels cycled with C / Y */
+export const ZOOMS = [{ name: 'NEAR', z: 0.72 }, { name: 'NORMAL', z: 1 }, { name: 'FAR', z: 1.38 }];
 
 const FLAVOR = [
   'Saltmarrow fish market reports a fine catch of silver bream',
@@ -72,6 +79,7 @@ export class Game {
   comms: Comms;
   input = new Input();
   hud: HUD;
+  tips!: Tips;
   ambient!: Ambient;
   sim!: BaySim;
   player!: Player;
@@ -118,6 +126,8 @@ export class Game {
   camTarget = new THREE.Vector3(0, 0, CARRIER_POS.z);
   camPos = new THREE.Vector3(0, 300, CARRIER_POS.z + 200);
   zoom = 1;
+  /** zoom the camera eases toward (C / Y cycles the levels, the mouse wheel fine-tunes) */
+  zoomTarget = 1;
   mobile = false;
   /** 2 = full, 1 = reduced resolution and shadow detail, 0 = no shadows (auto mode steps down when frames drop) */
   qualityLevel = 2;
@@ -132,7 +142,10 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1, hudWidth: '21:9', padGuide: true }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1, hudWidth: '21:9', padGuide: true, tips: true, zoomLevel: 1 }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings.camera = 'tactical';
+    this.settings.zoomLevel = clamp(Math.round(this.settings.zoomLevel ?? 1), 0, ZOOMS.length - 1);
+    this.zoom = this.zoomTarget = ZOOMS[this.settings.zoomLevel].z;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const mobile = window.matchMedia?.('(pointer: coarse)').matches;
     this.mobile = !!mobile;
@@ -149,7 +162,7 @@ export class Game {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
-    window.addEventListener('wheel', (e) => { this.zoom = clamp(this.zoom + Math.sign(e.deltaY) * 0.08, 0.6, 1.6); }, { passive: true });
+    window.addEventListener('wheel', (e) => { this.zoomTarget = clamp(this.zoomTarget + Math.sign(e.deltaY) * 0.08, 0.6, 1.6); }, { passive: true });
 
     this.env = new Environment(this.scene);
     if (mobile) this.env.sun.shadow.mapSize.set(1024, 1024);
@@ -186,6 +199,7 @@ export class Game {
     this.comms.voices = this.settings.voices;
     this.applyAudioSettings();
     this.hud = new HUD(this);
+    this.tips = new Tips(this);
     this.buildMission();
   }
 
@@ -288,6 +302,7 @@ export class Game {
   }
 
   buildMission() {
+    this.tips?.restart();
     // clear previous
     for (const e of this.entities) e.dispose();
     this.entities = [];
@@ -860,7 +875,12 @@ export class Game {
     this.clock += rawDt;
     if (inp.hit('KeyM')) this.audio.setMuted(!this.audio.muted);
     if ((inp.hit('KeyP', 'Escape')) && (this.state === 'playing' || this.state === 'paused') && !document.getElementById('options')?.classList.contains('show') && !document.getElementById('debug')?.classList.contains('show')) this.togglePause();
-    if (inp.hit('KeyC') && this.state === 'playing') { this.settings.camera = this.settings.camera === 'chase' ? 'tactical' : 'chase'; this.saveSettings(); }
+    if (inp.hit('KeyC') && this.state === 'playing') {
+      this.settings.zoomLevel = (this.settings.zoomLevel + 1) % ZOOMS.length;
+      this.zoomTarget = ZOOMS[this.settings.zoomLevel].z; this.saveSettings();
+      this.hud.zoomTag(ZOOMS[this.settings.zoomLevel].name);
+    }
+    this.zoom += (this.zoomTarget - this.zoom) * (1 - Math.exp(-rawDt * 5));
     if (this.state === 'paused') { this.render(); inp.endFrame(); return; }
 
     const dt = rawDt * this.timeScale;
@@ -928,7 +948,7 @@ export class Game {
     this.ambient.update(dt);
     this.audio.update(dt);
     this.comms.update(rawDt, () => this.idleLine());
-    if (this.state !== 'menu' && this.state !== 'intro') this.hud.update(rawDt);
+    if (this.state !== 'menu' && this.state !== 'intro') { this.hud.update(rawDt); this.tips.update(rawDt); }
     this.updateCamera(rawDt);
     this.render();
     inp.endFrame();
@@ -952,7 +972,7 @@ export class Game {
     // How far from an edge the far side of the world must be drawn too. The top-down camera sees far less than
     // the whole fog range, so most of the map needs one render pass instead of two to four.
     const portrait = cam.aspect < 1 ? 1.45 : 1;
-    const R = (this.state === 'playing' || this.state === 'paused') && this.settings.camera !== 'chase' ? 700 + 560 * this.zoom * portrait : 2100;
+    const R = (this.state === 'playing' || this.state === 'paused') ? 700 + 560 * this.zoom * portrait : 2100;
     r.autoClear = false;
     r.setClearColor(this.env.clearColor);
     r.clear();
@@ -998,16 +1018,9 @@ export class Game {
       // rise with the gunship when it climbs over terrain so it stays centred
       const lift = p.state === 'flying' || p.state === 'auto' ? Math.max(0, p.alt - ALT) : 0;
       this.camTarget.lerp(new THREE.Vector3(tx, lift, tz), 1 - Math.exp(-dt * 4));
-      if (this.settings.camera === 'chase') {
-        const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-        const want = new THREE.Vector3(p.x - fx * 110 * this.zoom, 110 * this.zoom + lift, p.z - fz * 110 * this.zoom);
-        this.camPos.lerp(want, 1 - Math.exp(-dt * 3));
-        this.camTarget.set(p.x + fx * 70, lift, p.z + fz * 70);
-      } else {
-        const portrait = this.camera.aspect < 1 ? 1.45 : 1;
-        const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom * portrait + this.camTarget.y, this.camTarget.z + 140 * this.zoom * portrait);
-        this.camPos.lerp(want, 1 - Math.exp(-dt * 6));
-      }
+      const portrait = this.camera.aspect < 1 ? 1.45 : 1;
+      const want = new THREE.Vector3(this.camTarget.x, 215 * this.zoom * portrait + this.camTarget.y, this.camTarget.z + 140 * this.zoom * portrait);
+      this.camPos.lerp(want, 1 - Math.exp(-dt * 6));
     }
     // cinematic modes set camPos/camTarget themselves
     this.camera.position.copy(this.camPos);

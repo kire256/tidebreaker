@@ -56,6 +56,11 @@ export class HUD {
     el.textContent = text;
     this.bigT = dur;
   }
+  private zoomTimer = 0;
+  zoomTag(name: string) {
+    const el = $('zoom-tag'); el.innerHTML = `ZOOM <b>${name}</b>`; el.classList.add('show');
+    clearTimeout(this.zoomTimer); this.zoomTimer = window.setTimeout(() => el.classList.remove('show'), 1200);
+  }
   hurt() { this.hurtT = 0.35; }
   missileWarning() { this.missileT = 1.5; this.g.audio.warn(); }
   flashCarrier() { this.carrierFlashT = 0.5; }

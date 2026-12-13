@@ -25,6 +25,7 @@ function syncMenu() {
   ($('opt-shake') as HTMLInputElement).checked = game.settings.shake;
   ($('opt-vibe') as HTMLInputElement).checked = game.settings.vibration;
   ($('opt-padguide') as HTMLInputElement).checked = game.settings.padGuide;
+  ($('opt-tips') as HTMLInputElement).checked = game.settings.tips;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
@@ -146,6 +147,8 @@ const onSlider = (id: string, key: 'music' | 'voice' | 'sfx', preview?: () => vo
 onSlider('opt-music', 'music');
 onSlider('opt-voicevol', 'voice', () => { if (game.settings.voice > 0.001) game.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 3, 'preview', 4); });
 onSlider('opt-sfx', 'sfx', () => game.audio.gun(1));
+$('opt-tips').addEventListener('change', (e) => { game.settings.tips = (e.target as HTMLInputElement).checked; game.saveSettings(); });
+$('btn-reset-tips').addEventListener('click', () => { game.tips.reset(); const b = $('btn-reset-tips'); b.textContent = 'TIPS RESET'; setTimeout(() => { b.textContent = 'SHOW TIPS AGAIN'; }, 1500); });
 $('opt-padguide').addEventListener('change', (e) => { game.settings.padGuide = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 $('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
 $('opt-quality').addEventListener('change', (e) => { game.settings.quality = (e.target as HTMLSelectElement).value as any; if (game.settings.quality === 'auto') game.qualityLevel = 2; game.applyQuality(); game.saveSettings(); });
