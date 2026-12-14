@@ -114,6 +114,21 @@ export class Particles {
     }
   }
 
+  /** a bomb hitting open water: a tall white column, a low ring of spray and drifting mist (no fire) */
+  waterBlast(x: number, z: number, scale = 1) {
+    for (let i = 0; i < 26 * scale; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(1, 7) * scale;
+      this.smoke.add(this.p({ x: x + rand(-2, 2), y: 1, z: z + rand(-2, 2), vx: Math.cos(a) * sp, vy: rand(40, 75) * scale, vz: Math.sin(a) * sp, life: rand(1, 1.6), s0: rand(2, 3.5) * scale, s1: rand(0.6, 1.2) * scale, c0: C(0xffffff), c1: C(0xd8f0ff), grav: 55 }));
+    }
+    for (let i = 0; i < 22 * scale; i++) {
+      const a = (i / (22 * scale)) * Math.PI * 2 + rand(-0.1, 0.1), sp = rand(22, 36) * scale;
+      this.smoke.add(this.p({ x, y: 1, z, vx: Math.cos(a) * sp, vy: rand(8, 18) * scale, vz: Math.sin(a) * sp, life: rand(0.7, 1.1), s0: rand(1.5, 2.5) * scale, s1: 0.5, c0: C(0xffffff), c1: C(0xbfe8ff), grav: 50, drag: 1.2 }));
+    }
+    for (let i = 0; i < 8 * scale; i++) {
+      this.smoke.add(this.p({ x: x + rand(-6, 6), y: rand(2, 10), z: z + rand(-6, 6), vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), life: rand(1.6, 2.6), s0: rand(4, 6) * scale, s1: rand(9, 13) * scale, c0: C(0xeef8ff), c1: C(0xa8cfe0), drag: 0.8 }));
+    }
+  }
+
   smokePuff(x: number, y: number, z: number, size = 3, dark = 0.5, rise = 8, life = 3) {
     const c = new THREE.Color().setScalar(0.15 + (1 - dark) * 0.7);
     this.smoke.add(this.p({ x: x + rand(-1, 1), y, z: z + rand(-1, 1), vx: rand(-2, 2) + 4, vy: rise * rand(0.7, 1.3), vz: rand(-2, 2) - 2, life: life * rand(0.8, 1.2), s0: size * 0.6, s1: size * 2.2, c0: c, c1: c.clone().offsetHSL(0, 0, 0.25), drag: 0.3 }));

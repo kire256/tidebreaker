@@ -411,11 +411,20 @@ export class Game {
   explode(x: number, y: number, z: number, radius: number, dmg: number, byPlayer: boolean) {
     const ground = heightAt(x, z);
     const wet = ground < 0 && !this.entities.some((e) => e.alive && (e.ship || e.kind === 'shipyard') && e.hitTest(x, z, 0));
-    this.particles.explosion(x, Math.max(y, 0.5), z, 1.1, wet);
-    this.audio.explosion(1.1, this.vol(x, z));
-    this.rumble(0.5 * this.vol(x, z), 140);
+    if (wet) {
+      // open water: a splash and a muffled thump instead of a fireball; nearby boats still take the blast below
+      this.particles.waterBlast(x, z, 1.1);
+      this.audio.splash(this.vol(x, z) * 2.5);
+      this.audio.explosion(0.5, this.vol(x, z) * 0.45);
+      this.rumble(0.3 * this.vol(x, z), 100);
+      this.shake(0.25);
+    } else {
+      this.particles.explosion(x, Math.max(y, 0.5), z, 1.1);
+      this.audio.explosion(1.1, this.vol(x, z));
+      this.rumble(0.5 * this.vol(x, z), 140);
+      this.shake(0.5);
+    }
     this.ambient.scare(x, z, 80);
-    this.shake(0.5);
     this.lastBlast = new THREE.Vector2(x, z);
     for (const e of this.entities) {
       if (e.kind === 'compound') { if (byPlayer && e.hitTest(x, z, radius * 0.5)) (e as Compound).bombed(); continue; }
