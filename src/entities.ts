@@ -60,6 +60,44 @@ export abstract class Entity {
 // ----------------------------------------------------------------------------
 // Friendly carrier
 
+// Ships give the Meridian a wide berth. The carrier is a long hull steaming north up its lane, so a ship whose course
+// to its next waypoint would cut through it goes round the stern (or the bow, if that is much shorter) instead, and
+// it is never allowed to overlap the hull, even when the carrier runs up behind a slow ship.
+function segHitsBox(x0: number, z0: number, x1: number, z1: number, W: number, L: number) {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dz = z1 - z0;
+  for (const [p, d, lo, hi] of [[x0, dx, -W, W], [z0, dz, -L, L]]) {
+    if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return false; continue; }
+    let a = (lo - p) / d, b = (hi - p) / d; if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return false;
+  }
+  return true;
+}
+function avoidCarrier(e: Entity, tx: number, tz: number, dt: number, halfLen: number): number {
+  const direct = angleTo(e.x, e.z, tx, tz);
+  const c = e.g.carrier;
+  if (!c || !c.alive) return direct;
+  const dx = wrapDelta(c.x, e.x), dz = wrapDelta(c.z, e.z);
+  if (Math.abs(dx) > 600 || Math.abs(dz) > 700) return direct;
+  const rx = tx - e.x + dx, rz = tz - e.z + dz;            // target relative to the carrier
+  const side = dx === 0 ? 1 : Math.sign(dx);
+  const W = 30 + 12, L = 105 + halfLen;                     // hull half-width / half-length plus the ship's own size
+  // hard push-out: slide the whole ship sideways until its bow, middle and stern are all clear of the hull
+  let push = 0;
+  for (const t of [-halfLen, 0, halfLen]) {
+    const px = dx + Math.sin(e.heading) * t, pz = dz + Math.cos(e.heading) * t;
+    if (Math.abs(px) < 30 + 9 && Math.abs(pz) < 105 + 9) push = Math.max(push, 30 + 9 - side * px);
+  }
+  if (push > 0) e.x += side * Math.min(push, 60 * dt + 1);
+  if (!segHitsBox(dx, dz, rx, rz, W + 15, L + 15)) return direct;
+  // which end to go round: the stern (+z) unless the bow is much shorter (the carrier steams into the bow side)
+  const cost = (ez: number) => Math.hypot(side * (W + 40) - dx, ez - dz) + Math.hypot(rx - side * (W + 40), rz - ez);
+  const end = cost(-(L + 45)) + 150 < cost(L + 45) ? -(L + 45) : L + 45;
+  const alongside = Math.abs(dz) < L + 30 || Math.sign(dz) !== Math.sign(end);
+  const ax = alongside ? side * (W + 40) : (rx === 0 ? side : Math.sign(rx)) * (W + 40);
+  return Math.atan2(ax - dx, end - dz);
+}
+
 export class Carrier extends Entity {
   crew: THREE.Object3D[] = [];
   ciwsCd = 0;
@@ -454,7 +492,7 @@ export class PatrolBoat extends Gunner {
     const wp = this.ring[this.wi];
     if (wp) {
       if (dist(this.x, this.z, wp.x, wp.y) < 12) this.wi = (this.wi + 1) % this.ring.length;
-      this.heading = turnToward(this.heading, angleTo(this.x, this.z, wp.x, wp.y), dt * 0.9);
+      this.heading = turnToward(this.heading, avoidCarrier(this, wp.x, wp.y, dt, 10), dt * 1.2);
       this.x += Math.sin(this.heading) * this.speed * dt; this.z += Math.cos(this.heading) * this.speed * dt;
       if (Math.random() < dt * 10) this.g.particles.wake(this.x - Math.sin(this.heading) * 9, this.z - Math.cos(this.heading) * 9, 1.6);
     }
@@ -504,7 +542,7 @@ export class Freighter extends Entity {
     if (!wp) { this.arrive(); return; }
     if (dist(this.x, this.z, wp.x, wp.y) < 14) { this.pi++; if (this.pi >= this.path.length) { this.arrive(); return; } }
     const t = this.path[this.pi];
-    this.heading = turnToward(this.heading, angleTo(this.x, this.z, t.x, t.y), dt * 0.5);
+    this.heading = turnToward(this.heading, avoidCarrier(this, t.x, t.y, dt, 26), dt * 0.9);
     this.x += Math.sin(this.heading) * this.speed * dt;
     this.z += Math.cos(this.heading) * this.speed * dt;
     this.y = Math.sin(this.g.time * 1.3 + this.x * 0.1) * 0.4 - 0.5;
