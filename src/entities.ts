@@ -1088,6 +1088,30 @@ export class House extends Entity {
   }
 }
 
+/** Easter egg: a Combine prefab break room on Kiln Isle. Bombing it costs them their only coffee machine. */
+export class BreakRoom extends Entity {
+  constructor(g: Game, x: number, z: number) {
+    super(g);
+    this.kind = 'breakroom'; this.label = 'Prefab hut';
+    this.structure = true;
+    this.hp = this.maxHp = 10;
+    this.radius = 7; this.score = 150;
+    this.obj = M.makeBreakRoom();
+    this.heading = rand(0, Math.PI * 2);
+    this.place(x, z);
+    this.y -= 0.5;
+    this.sync();
+  }
+  onDestroyed(byPlayer: boolean) {
+    super.onDestroyed(byPlayer);
+    this.remove = false;
+    this.obj.clear();
+    const r = M.makeRuin(); r.scale.setScalar(0.22); this.obj.add(r);
+    this.g.particles.explosion(this.x, this.y + 2, this.z, 0.8);
+    if (byPlayer) setTimeout(() => this.g.comms.say('enemy', 'Who bombed the break room? That was the only coffee machine on the island!', 1), 1400);
+  }
+}
+
 export class FishingBoat extends Entity {
   ax: number; az: number; ang = rand(0, Math.PI * 2); r = rand(30, 70); speedA = rand(0.05, 0.12);
   flee = 0;

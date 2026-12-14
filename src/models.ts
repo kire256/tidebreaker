@@ -552,6 +552,43 @@ export function makeHouse() {
   return g;
 }
 
+/** a small rubber duck (an easter egg that rides on the gunship's nose once found) */
+export function makeDuck() {
+  const g = new THREE.Group();
+  const yellow = mat(0xffd21a), orange = mat(0xff8a1a), black = mat(0x111111, { basic: true });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), yellow); body.scale.set(1, 0.75, 1.3); body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), yellow); head.position.set(0, 0.95, 0.75); head.castShadow = true;
+  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), orange); beak.scale.set(1.3, 0.5, 1.4); beak.position.set(0, 0.85, 1.35);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 6), yellow); tail.position.set(0, 0.35, -1.2); tail.rotation.x = -0.9;
+  const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 5, 4), black); e1.position.set(0.3, 1.1, 1.18);
+  const e2 = e1.clone(); e2.position.x = -0.3;
+  g.add(body, head, beak, tail, e1, e2);
+  return g;
+}
+
+/** a lonely sea stack */
+export function makeSeaStack() {
+  const g = new THREE.Group();
+  const rock = mat(0x6f6a62);
+  const a = new THREE.Mesh(new THREE.DodecahedronGeometry(7, 0), rock); a.scale.set(1, 0.9, 0.85); a.position.y = 1.5; a.castShadow = a.receiveShadow = true;
+  const b = new THREE.Mesh(new THREE.DodecahedronGeometry(4, 0), rock); b.position.set(5, 0.5, -3); b.castShadow = true;
+  const guano = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 0), mat(0xe8e4da)); guano.scale.set(1, 0.35, 1); guano.position.set(-0.5, 7.2, 0.3);
+  g.add(a, b, guano);
+  return g;
+}
+
+/** a Combine prefab hut with a vending-machine glow (the break room easter egg) */
+export function makeBreakRoom() {
+  const g = new THREE.Group();
+  g.add(box(9, 4.5, 6, 0x6a6e72, 0, 1.25, 0));
+  g.add(box(9.4, 0.5, 6.4, 0x3a3e42, 0, 3.75, 0));
+  g.add(box(9.05, 0.6, 6.05, 0xd9541e, 0, 2.6, 0, false));
+  g.add(box(1.6, 2.6, 0.2, 0x2a2d30, -2.5, 0.8, 3.05, false));
+  g.add(box(1.4, 1.2, 0.2, nightGlow, 2, 1.6, 3.05, false));
+  g.add(box(0.5, 1.6, 0.5, 0x8a8f94, 4, 4.8, -2));
+  return g;
+}
+
 export function makePalm() {
   const g = new THREE.Group();
   const trunk = new THREE.Group();

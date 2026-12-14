@@ -9,6 +9,7 @@ import { Audio, distVol } from './audio';
 import { Comms } from './comms';
 import { HUD } from './hud';
 import { Tips } from './tips';
+import { Eggs } from './eggs';
 import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
@@ -80,6 +81,7 @@ export class Game {
   input = new Input();
   hud: HUD;
   tips!: Tips;
+  eggs = new Eggs(this);
   ambient!: Ambient;
   sim!: BaySim;
   player!: Player;
@@ -347,6 +349,7 @@ export class Game {
         }
       }
     }
+    this.eggs.build();
     for (const f of this.factories) {
       const n = 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < n; i++) this.add(new Truck(this, new THREE.Vector2(f.x + rand(-20, 20), f.z + rand(-20, 20)), f.dockLand.clone()));
@@ -957,7 +960,7 @@ export class Game {
     this.ambient.update(dt);
     this.audio.update(dt);
     this.comms.update(rawDt, () => this.idleLine());
-    if (this.state !== 'menu' && this.state !== 'intro') { this.hud.update(rawDt); this.tips.update(rawDt); }
+    if (this.state !== 'menu' && this.state !== 'intro') { this.hud.update(rawDt); this.tips.update(rawDt); this.eggs.update(rawDt); }
     this.updateCamera(rawDt);
     this.render();
     inp.endFrame();
