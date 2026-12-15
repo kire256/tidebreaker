@@ -8,6 +8,7 @@ import { store } from './util';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { ACHIEVEMENTS } from './achievements';
+import { initials, scoresTable, topScore } from './scores';
 import { OPERATIONS } from './sim';
 import { playVyvyxIntro } from './vyvyx/vyvyx-intro.js';
 
@@ -31,8 +32,8 @@ function syncMenu() {
   renderOps();
   renderDiff();
   $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
-  const best = Number(store.get('tidebreaker.best', '0') || 0);
-  $('best').textContent = best ? `Best score: ${best.toLocaleString()}` : '';
+  const top = topScore();
+  $('best').textContent = top ? `High score: ${top.name} ${top.score.toLocaleString()}` : '';
   refreshCyclers();
 }
 // difficulty: segmented buttons on the operation screen
@@ -177,6 +178,15 @@ function renderAchievements() {
 function openAch() { renderAchievements(); menu.classList.remove('show'); achEl.classList.add('show'); $('ach-list').scrollTop = 0; nav.reset(); }
 function closeAch() { achEl.classList.remove('show'); syncMenu(); menu.classList.add('show'); nav.reset(); }
 $('btn-ach').addEventListener('click', openAch);
+// high scores
+const scoresEl = $('scores');
+function openScores() { $('scores-list').innerHTML = scoresTable(); menu.classList.remove('show'); scoresEl.classList.add('show'); nav.reset(); }
+function closeScores() { scoresEl.classList.remove('show'); syncMenu(); menu.classList.add('show'); nav.reset(); }
+$('btn-scores').addEventListener('click', openScores);
+$('btn-scores-back').addEventListener('click', closeScores);
+// initials entry takes the keyboard while it is open
+window.addEventListener('keydown', (e) => { initials.key(e); }, true);
+game.onScoreSaved = () => nav.reset();
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
 setupDisplay(game);
@@ -206,7 +216,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 // Up/down moves the highlight, left/right nudges sliders and dropdowns, A activates, B goes back.
 const nav = (() => {
   let idx = 0, cur: HTMLElement | null = null, prev: Record<number, boolean> = {}, repeatT = 0, lastDir = '';
-  const overlays = ['achievements', 'options', 'debug', 'pause', 'debrief', 'play', 'howto', 'menu'];
+  const overlays = ['scores', 'achievements', 'options', 'debug', 'pause', 'debrief', 'play', 'howto', 'menu'];
   const visible = () => overlays.map((id) => $(id)).find((el) => el.classList.contains('show')) ?? null;
   const items = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('button, input, select'))
     .filter((el) => el.offsetParent !== null && getComputedStyle(el.closest('label') ?? el).display !== 'none');
@@ -240,6 +250,7 @@ const nav = (() => {
       if (root.id === 'options') closeOptions();
       else if (root.id === 'debug') debugPanel.close();
       else if (root.id === 'achievements') closeAch();
+      else if (root.id === 'scores') closeScores();
       else if (root.id === 'play') go(playEl, menu);
       else if (root.id === 'howto') go(howtoEl, menu);
       else if (root.id === 'pause' && game.state === 'paused') game.togglePause();
@@ -265,6 +276,19 @@ const nav = (() => {
     else if (p?.buttons[15]?.pressed || ax > 0.6) dir = 'right';
     if (keys.hit('ArrowUp')) dir = 'up', repeatT = 0, lastDir = '';
     if (keys.hit('ArrowDown')) dir = 'down', repeatT = 0, lastDir = '';
+    // arcade initials entry on the debrief: the stick / d-pad picks letters, A or Start saves
+    if (root.id === 'debrief' && initials.active) {
+      clear();
+      if (dir) {
+        repeatT -= dt;
+        if (dir !== lastDir || repeatT <= 0) {
+          if (dir === 'up') initials.step(1); else if (dir === 'down') initials.step(-1); else initials.move(dir === 'left' ? -1 : 1);
+          repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir;
+        }
+      } else { lastDir = ''; repeatT = 0; }
+      if (a || start) initials.confirm();
+      return;
+    }
     const usingPad = !!p && (a || b || start || dir !== '');
     if ((usingPad || dir) && !cur) { idx = root.id === 'options' ? 0 : Math.max(0, items(root).findIndex((e) => root.id === 'menu' ? e.id === 'btn-play' : root.id === 'play' ? e.id === 'btn-start' : e.tagName === 'BUTTON')); focus(items(root)); lastDir = dir; repeatT = 0.35; if (a) act('a', root); else if (b) act('b', root); else if (start && root.id === 'menu') $('btn-play').click(); else if (start && root.id === 'play') $('btn-start').click(); return; }
     if (dir) {
@@ -272,7 +296,7 @@ const nav = (() => {
       if (dir !== lastDir || repeatT <= 0) { act(dir, root); repeatT = dir === lastDir ? 0.12 : 0.35; lastDir = dir; }
     } else { lastDir = ''; repeatT = 0; }
     if (a && cur) act('a', root);
-    if (b || ((root.id === 'options' || root.id === 'debug' || root.id === 'achievements' || root.id === 'play' || root.id === 'howto') && keys.hit('Escape'))) act('b', root);
+    if (b || ((root.id === 'options' || root.id === 'debug' || root.id === 'achievements' || root.id === 'scores' || root.id === 'play' || root.id === 'howto') && keys.hit('Escape'))) act('b', root);
     if (root.id === 'options' || root.id === 'debug') keys.pressed.delete('Escape'); // don't also unpause the game this frame
     // Start launches from the main menu and leaves the debrief (in game it is the pause key)
     if (start && root.id === 'menu') $('btn-play').click();
@@ -299,6 +323,7 @@ if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
     if (options.classList.contains('show')) closeOptions();
     else if (achEl.classList.contains('show')) closeAch();
+    else if (scoresEl.classList.contains('show')) closeScores();
     else if (playEl.classList.contains('show')) go(playEl, menu);
     else if (howtoEl.classList.contains('show')) go(howtoEl, menu);
     else if (game.state === 'playing') game.togglePause();

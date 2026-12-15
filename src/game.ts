@@ -10,6 +10,7 @@ import { Comms } from './comms';
 import { HUD } from './hud';
 import { Tips } from './tips';
 import { Eggs } from './eggs';
+import { placeFor, addScore, scoresTable, initials } from './scores';
 import { Input } from './input';
 import { Particles } from './particles';
 import { Proj, ProjectileRenderer } from './projectiles';
@@ -90,6 +91,8 @@ export class Game {
   hangar: Hangar | null = null;
   runway: Runway | null = null;
   carrierSunk = false;
+  /** called once initials are saved to the high-score table */
+  onScoreSaved: (() => void) | null = null;
   /** debug panel toggles; debugUsed switches off achievements and the best score for the mission */
   cheats: Cheats = { god: false, ammo: false, freeze: false };
   debugUsed = false;
@@ -822,11 +825,28 @@ export class Game {
     return 'Lieutenant';
   }
 
+  /** the final score for the high-score table: combat points plus mission bonuses, times the difficulty */
+  finalScore(victory: boolean) {
+    const parts: [string, number][] = [['Combat', this.score]];
+    if (victory) {
+      parts.push(['Victory', 20000]);
+      parts.push(['Speed bonus', Math.max(0, Math.round(1500 - this.time)) * 10]);
+      parts.push(['Gunships left', Math.max(0, this.lives) * 3000]);
+      parts.push(['Meridian hull', this.carrier.alive ? Math.round(Math.max(0, this.carrier.hp)) * 100 : 0]);
+    }
+    if (this.stats.civilians) parts.push(['Civilian targets', -this.stats.civilians * 2000]);
+    const sub = parts.reduce((a, [, v]) => a + v, 0);
+    const mult = this.diff.name === 'Recruit' ? 0.75 : this.diff.name === 'Ace' ? 1.5 : 1;
+    return { parts, mult, total: Math.max(0, Math.round(sub * mult)) };
+  }
+
   debrief(victory: boolean) {
     const el = document.getElementById('debrief')!;
+    const fs = this.finalScore(victory);
+    const place = this.debugUsed ? -1 : placeFor(fs.total);
     const best = Number(store.get('tidebreaker.best', '0') || 0);
-    const isBest = this.score > best && !this.debugUsed;
-    if (isBest) store.set('tidebreaker.best', String(this.score));
+    const isBest = fs.total > best && !this.debugUsed;
+    if (isBest) store.set('tidebreaker.best', String(fs.total));
     const s = this.stats;
     const row = (k: string, v: string | number) => `<tr><td>${k}</td><td>${v}</td></tr>`;
     el.querySelector('.db-title')!.textContent = victory ? 'OPERATION TIDEBREAKER — VICTORY' : 'OPERATION TIDEBREAKER — FAILED';
@@ -835,7 +855,11 @@ export class Game {
         ? 'The foundries are silent and the Reach is free, but the Meridian did not come home. Tonight her crew watches the fireworks from the beach at Palm Cay, and the islanders keep the fires burning for her.'
         : 'The foundries are silent. Fishing boats are back on the water, and for the first time in two years the Reach sleeps without the glow of the furnaces.')
       : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.';
-    el.querySelector('.db-stats')!.innerHTML = `<table>
+    el.querySelector('.db-stats')!.innerHTML = `      <div class="db-breakdown">${fs.parts.map(([k, v]) => `<span>${k} <b>${v < 0 ? '−' : '+'}${Math.abs(v).toLocaleString()}</b></span>`).join('')}${fs.mult !== 1 ? `<span>${this.diff.name} <b>×${fs.mult}</b></span>` : ''}</div>
+      <div class="db-score">SCORE ${fs.total.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
+      <div class="db-rank">RANK: ${this.rank(victory)}</div>
+      <div class="db-hs"></div>
+      <table>
       ${row('Mission time', fmtTime(this.time))}
       ${row('Operation', this.op.name)}
       ${row('Difficulty', this.diff.name)}
@@ -851,9 +875,19 @@ export class Game {
       ${row('Civilians rescued', `${this.rescue.rescued} / ${this.rescue.total}`)}
       ${row('Meridian hull', this.carrier.alive ? `${Math.max(0, Math.round(this.carrier.hp))}%` : 'Sunk')}
       ${this.debugUsed ? row('Debug tools', 'Used (no achievements or best score)') : ''}
-      </table>
-      <div class="db-score">SCORE ${this.score.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
-      <div class="db-rank">RANK: ${this.rank(victory)}</div>`;
+      </table>`;
+    const hs = el.querySelector<HTMLElement>('.db-hs')!;
+    const again = document.getElementById('btn-again')!;
+    if (place >= 0) {
+      again.style.display = 'none';
+      initials.open(hs, place, (name) => {
+        const at = addScore({ name, score: fs.total, op: this.op.name, diff: this.diff.name, victory, date: Date.now() });
+        hs.innerHTML = `<div class="hs-head">HIGH SCORES</div>${scoresTable(at)}`;
+        again.style.display = '';
+        this.onScoreSaved?.();
+      });
+      requestAnimationFrame(() => hs.scrollIntoView({ block: 'center' }));
+    } else again.style.display = '';
     el.classList.add('show');
     el.classList.toggle('victory', victory);
     if (victory && !this.debugUsed) maybeAskForReview();

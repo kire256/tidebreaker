@@ -69,6 +69,7 @@
         <button id="btn-play">PLAY</button>
         <button id="btn-howto" class="ghost">HOW TO PLAY</button>
         <button id="btn-options" class="ghost">OPTIONS</button>
+        <button id="btn-scores" class="ghost">HIGH SCORES</button>
         <button id="btn-ach" class="ghost">ACHIEVEMENTS</button>
       </div>
       <div class="best" id="best"></div>
@@ -123,6 +124,12 @@
 
   <div id="pause"><div class="menu-inner small"><h2>PAUSED</h2><button id="btn-resume">RESUME</button><button id="btn-pause-options" class="ghost">OPTIONS</button><button id="btn-pause-debug" class="ghost">DEBUG</button><button id="btn-quit" class="ghost">ABANDON MISSION</button></div></div>
 
+  <div id="scores"><div class="menu-inner">
+    <h2>HIGH SCORES</h2>
+    <div id="scores-list"></div>
+    <p class="hs-note">Saved on this device. Final score = combat points + victory, speed, gunship and hull bonuses, × difficulty (Recruit ×0.75, Ace ×1.5).</p>
+    <button id="btn-scores-back">BACK</button>
+  </div></div>
   <div id="achievements"><div class="menu-inner">
     <h2>ACHIEVEMENTS</h2>
     <div class="ach-progress"><div class="bar wide"><div id="ach-fill"></div></div><span id="ach-count"></span></div>
