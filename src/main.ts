@@ -10,8 +10,10 @@ import { App } from '@capacitor/app';
 import { ACHIEVEMENTS } from './achievements';
 import { initials, scoresTable, topScore } from './scores';
 import { OPERATIONS } from './sim';
+import { t, translateStatic, setLang, getLangSetting, onLangChange, available, LANGUAGES } from './i18n';
 import { playVyvyxIntro } from './vyvyx/vyvyx-intro.js';
 
+translateStatic();
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
 
@@ -31,9 +33,9 @@ function syncMenu() {
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
   renderDiff();
-  $('btn-ach').textContent = `ACHIEVEMENTS ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
+  $('btn-ach').textContent = `${t('ACHIEVEMENTS')} ${game.ach.unlockedCount}/${ACHIEVEMENTS.length}`;
   const top = topScore();
-  $('best').textContent = top ? `High score: ${top.name} ${top.score.toLocaleString()}` : '';
+  $('best').textContent = top ? t('High score: {name} {score}', { name: top.name, score: top.score.toLocaleString() }) : '';
   refreshCyclers();
 }
 // difficulty: segmented buttons on the operation screen
@@ -49,12 +51,12 @@ function renderDiff() {
     const locked = !license.diffAllowed(b.dataset.diff!);
     b.classList.toggle('sel', b.dataset.diff === game.settings.difficulty);
     b.classList.toggle('locked', locked);
-    b.innerHTML = b.dataset.diff!.toUpperCase() + (locked ? `<small>${license.demo ? 'FULL GAME' : 'FULL VERSION'}</small>` : '');
+    b.innerHTML = t(b.dataset.diff!.toUpperCase()) + (locked ? `<small>${t(license.demo ? 'FULL GAME' : 'FULL VERSION')}</small>` : '');
   }
-  $('diff-tag').textContent = DIFF_TAGS[game.settings.difficulty] ?? '';
+  $('diff-tag').textContent = t(DIFF_TAGS[game.settings.difficulty] ?? '');
 }
 for (const b of diffBtns) b.addEventListener('click', () => {
-  if (!license.diffAllowed(b.dataset.diff!)) { $('full-msg').textContent = license.demo ? `Ace difficulty is in the full game on ${license.storeName}.` : 'Ace difficulty is part of the full version.'; return; }
+  if (!license.diffAllowed(b.dataset.diff!)) { $('full-msg').textContent = license.demo ? t('Ace difficulty is in the full game on {store}.', { store: license.storeName }) : t('Ace difficulty is part of the full version.'); return; }
   game.settings.difficulty = b.dataset.diff!; game.saveSettings(); renderDiff();
 });
 
@@ -64,7 +66,8 @@ function go(from: HTMLElement, to: HTMLElement) { syncMenu(); from.classList.rem
 // ---- menu music: start at once where the browser allows it, otherwise on the first tap, click or key ----
 const soundHint = document.createElement('div');
 soundHint.id = 'sound-hint';
-soundHint.textContent = 'Tap or press any key for sound';
+soundHint.textContent = t('Tap or press any key for sound');
+onLangChange(() => { soundHint.textContent = t('Tap or press any key for sound'); });
 document.body.appendChild(soundHint);
 function startMenuMusic() {
   game.audio.init(); game.audio.ctx?.resume(); game.audio.setMusicVol(game.settings.music);
@@ -102,8 +105,8 @@ $('btn-howto-back').addEventListener('click', () => go(howtoEl, menu));
 const opBtns = OPERATIONS.map((op) => {
   const b = document.createElement('button');
   b.addEventListener('click', () => {
-    if (!license.opAllowed(op.id)) { $('full-msg').textContent = license.demo ? `This operation is in the full game on ${license.storeName}.` : 'This operation is part of the full version.'; return; }
-    if (!game.opUnlocked(op.id)) { $('op-tag').textContent = `Win Operation ${OPERATIONS[op.id - 2].name} to unlock.`; return; }
+    if (!license.opAllowed(op.id)) { $('full-msg').textContent = license.demo ? t('This operation is in the full game on {store}.', { store: license.storeName }) : t('This operation is part of the full version.'); return; }
+    if (!game.opUnlocked(op.id)) { $('op-tag').textContent = t('Win Operation {op} to unlock.', { op: t(OPERATIONS[op.id - 2].name) }); return; }
     game.settings.op = op.id; game.saveSettings(); renderOps();
   });
   $('ops').appendChild(b);
@@ -115,20 +118,20 @@ function renderOps() {
   OPERATIONS.forEach((op, i) => {
     const paid = !license.opAllowed(op.id), locked = paid || !game.opUnlocked(op.id), b = opBtns[i];
     b.className = 'op' + (op.id === game.settings.op ? ' sel' : '') + (locked ? ' locked' : '') + (op.id <= won ? ' won' : '');
-    b.innerHTML = `<small>OPERATION ${op.id}</small><b>${op.name.toUpperCase()}</b><small>${paid ? (license.demo ? 'FULL GAME' : 'FULL VERSION') : locked ? 'LOCKED' : `${op.foundries} foundries`}</small>`;
+    b.innerHTML = `<small>${t('OPERATION {n}', { n: op.id })}</small><b>${t(op.name).toUpperCase()}</b><small>${paid ? t(license.demo ? 'FULL GAME' : 'FULL VERSION') : locked ? t('LOCKED') : t('{n} foundries', { n: op.foundries })}</small>`;
   });
-  $('op-tag').textContent = OPERATIONS[game.settings.op - 1].tagline;
+  $('op-tag').textContent = t(OPERATIONS[game.settings.op - 1].tagline);
   $('full-box').style.display = license.full ? 'none' : '';
-  $('btn-buy-full').textContent = license.demo ? `GET THE FULL GAME ON ${license.storeName.toUpperCase()}` : `UNLOCK FULL VERSION${license.price ? ` · ${license.price}` : ''}`;
+  $('btn-buy-full').textContent = license.demo ? t('GET THE FULL GAME ON {store}', { store: license.storeName.toUpperCase() }) : `${t('UNLOCK FULL VERSION')}${license.price ? ` · ${license.price}` : ''}`;
   $('btn-restore').style.display = license.demo ? 'none' : '';
-  $('full-text').innerHTML = license.demo ? `This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on ${license.storeName}.` : 'Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.';
+  $('full-text').innerHTML = license.demo ? t('This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on {store}.', { store: license.storeName }) : t('Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.');
   renderDiff();
   $('btn-restore-opt').style.display = license.store ? '' : 'none';
 }
 const fullMsg = (m: string) => { if (m) $('full-msg').textContent = m; };
-$('btn-buy-full').addEventListener('click', async () => { $('full-msg').textContent = ''; fullMsg(await license.buy()); renderOps(); });
-$('btn-restore').addEventListener('click', async () => { fullMsg(await license.restore()); renderOps(); });
-$('btn-restore-opt').addEventListener('click', async (e) => { const b = e.target as HTMLButtonElement, t = b.textContent; b.textContent = (await license.restore()).toUpperCase(); setTimeout(() => { b.textContent = t; }, 3500); renderOps(); });
+$('btn-buy-full').addEventListener('click', async () => { $('full-msg').textContent = ''; fullMsg(t(await license.buy())); renderOps(); });
+$('btn-restore').addEventListener('click', async () => { fullMsg(t(await license.restore())); renderOps(); });
+$('btn-restore-opt').addEventListener('click', async (e) => { const b = e.target as HTMLButtonElement, prev = b.textContent; b.textContent = t(await license.restore()).toUpperCase(); setTimeout(() => { b.textContent = prev; }, 3500); renderOps(); });
 license.onChange = () => renderOps();
 license.init();
 syncMenu();
@@ -149,7 +152,7 @@ onSlider('opt-music', 'music');
 onSlider('opt-voicevol', 'voice', () => { if (game.settings.voice > 0.001) game.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 3, 'preview', 4); });
 onSlider('opt-sfx', 'sfx', () => game.audio.gun(1));
 $('opt-tips').addEventListener('change', (e) => { game.settings.tips = (e.target as HTMLInputElement).checked; game.saveSettings(); });
-$('btn-reset-tips').addEventListener('click', () => { game.tips.reset(); const b = $('btn-reset-tips'); b.textContent = 'TIPS RESET'; setTimeout(() => { b.textContent = 'SHOW TIPS AGAIN'; }, 1500); });
+$('btn-reset-tips').addEventListener('click', () => { game.tips.reset(); const b = $('btn-reset-tips'); b.textContent = t('TIPS RESET'); setTimeout(() => { b.textContent = t('SHOW TIPS AGAIN'); }, 1500); });
 $('opt-padguide').addEventListener('change', (e) => { game.settings.padGuide = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 $('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
 $('opt-quality').addEventListener('change', (e) => { game.settings.quality = (e.target as HTMLSelectElement).value as any; if (game.settings.quality === 'auto') game.qualityLevel = 2; game.applyQuality(); game.saveSettings(); });
@@ -171,8 +174,8 @@ function renderAchievements() {
   // unlocked first (newest first), then locked in list order
   const list = [...ACHIEVEMENTS].sort((x, y) => (a.data.unlocked[y.id] ?? 0) - (a.data.unlocked[x.id] ?? 0));
   $('ach-list').innerHTML = list.map((d) => {
-    const t = a.data.unlocked[d.id];
-    return `<div class="ach ${t ? 'on' : ''}"><div class="ach-ico">${d.icon}</div><div><div class="ach-name">${d.name}</div><div class="ach-desc">${d.desc}</div>${t ? `<div class="ach-date">Unlocked ${new Date(t).toLocaleDateString()}</div>` : ''}</div></div>`;
+    const when = a.data.unlocked[d.id];
+    return `<div class="ach ${when ? 'on' : ''}"><div class="ach-ico">${d.icon}</div><div><div class="ach-name">${t(d.name)}</div><div class="ach-desc">${t(d.desc)}</div>${when ? `<div class="ach-date">${t('Unlocked {date}', { date: new Date(when).toLocaleDateString() })}</div>` : ''}</div></div>`;
   }).join('');
 }
 function openAch() { renderAchievements(); menu.classList.remove('show'); achEl.classList.add('show'); $('ach-list').scrollTop = 0; nav.reset(); }
@@ -189,9 +192,20 @@ window.addEventListener('keydown', (e) => { initials.key(e); }, true);
 game.onScoreSaved = () => nav.reset();
 $('btn-ach-back').addEventListener('click', closeAch);
 $('btn-pause-options').addEventListener('click', () => openOptions($('pause')));
+// language: Auto (system) plus every language that has a table
+const langSel = $('opt-lang') as HTMLSelectElement;
+function fillLangs() {
+  langSel.innerHTML = '';
+  for (const [code, name] of [['auto', t('Auto (system language)')], ...available().map((l) => [l, LANGUAGES[l]])]) langSel.add(new Option(name, code));
+  langSel.value = getLangSetting();
+}
+fillLangs();
+langSel.addEventListener('change', () => setLang(langSel.value));
+onLangChange(() => { fillLangs(); syncMenu(); if (achEl.classList.contains('show')) renderAchievements(); if (scoresEl.classList.contains('show')) $('scores-list').innerHTML = scoresTable(); });
 setupDisplay(game);
 setupCyclers();
-document.querySelectorAll<HTMLElement>('.book-link').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openExternal(BOOK_URL); }));
+// delegated, because translated blocks re-create their links
+document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('.book-link')) { e.preventDefault(); openExternal(BOOK_URL); } });
 // Steam build: mirror achievements earned before (or offline) to Steam
 if (desktop?.edition?.steam) for (const id of Object.keys(game.ach.data.unlocked)) desktop.unlockAchievement?.(id);
 const debugPanel = new DebugPanel(game, () => nav.reset());

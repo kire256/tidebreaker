@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
@@ -942,13 +943,13 @@ export class Hangar extends Entity {
     this.repairT -= dt;
     if (!this.repairAnnounced && this.repairT < 45) {
       this.repairAnnounced = true;
-      this.g.comms.ticker('Combine engineers rebuilding Gullrest airbase', 'alert');
+      this.g.comms.ticker(t('Combine engineers rebuilding Gullrest airbase'), 'alert');
     }
     if (this.repairT <= 0) {
       this.alive = true; this.hp = this.maxHp; this.remove = false;
       this.obj.clear();
       this.obj.add(M.makeHangar());
-      this.g.comms.ticker('Gullrest airbase back in operation', 'alert');
+      this.g.comms.ticker(t('Gullrest airbase back in operation'), 'alert');
       this.g.comms.say('control', 'Heads up, Kestrel. Gullrest airbase is operational again. Expect fighters.', 1);
     }
   }
@@ -1023,7 +1024,7 @@ export class Runway extends Entity {
     if (this.repairT <= 0) {
       this.mend();
       this.alive = true; this.remove = false;
-      this.g.comms.ticker('Gullrest runway repaired: launches resume', 'alert');
+      this.g.comms.ticker(t('Gullrest runway repaired: launches resume'), 'alert');
       this.g.comms.say('control', 'Gullrest runway is back in service. Expect fighters again.', 1);
     }
   }

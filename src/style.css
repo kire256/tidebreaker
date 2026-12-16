@@ -380,3 +380,6 @@ button.cycler .cy-val { flex: 1; text-align: center; }
 .hs-slot button { margin: 0; padding: 4px 16px; font-size: 18px; line-height: 1; min-width: 48px; background: transparent; box-shadow: none; color: #9fbccc; }
 .hs-slot.on button { color: #7fffb0; }
 .hs-ok { margin: 0 0 0 8px; padding: 10px 18px; }
+
+/* Korean reads better when words are not split across lines */
+:lang(ko) body { word-break: keep-all; }

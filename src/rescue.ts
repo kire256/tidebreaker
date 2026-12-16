@@ -2,6 +2,7 @@
 // watched by guard towers. Knock the towers out, hover low over the yard to take people aboard,
 // then land on the Meridian (or the Palm Cay forward pad) to bring them home. Bombing a compound
 // kills everyone inside; losing the gunship loses everyone aboard.
+import { t } from './i18n';
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
@@ -76,7 +77,7 @@ export class Compound extends Entity {
     if (this.hostages <= 0 || g.state !== 'playing') return;
     if (free && !this.freedSaid) {
       this.freedSaid = true;
-      g.comms.ticker(`${this.island.name} guards down: civilians waiting for pickup`, 'good');
+      g.comms.ticker(t('{island} guards down: civilians waiting for pickup', { island: this.island.name }), 'good');
       g.comms.say('pilot', "Guards are down. Dropping in low for the civilians.", 0, 'freed', 15);
     }
     const near = dist(p.x, p.z, this.x, this.z) < PICKUP_R && p.state === 'flying' && p.speed < 24;
@@ -95,7 +96,7 @@ export class Compound extends Entity {
       if (m) { m.removeFromParent(); g.particles.sparks(this.x, this.y + 3, this.z, 3); }
       g.audio.rearm();
       if (this.hostages === 0 || p.passengers >= p.cabin) {
-        g.comms.ticker(`${p.passengers} civilian${p.passengers > 1 ? 's' : ''} aboard Kestrel`, 'good');
+        g.comms.ticker(t(p.passengers > 1 ? '{n} civilians aboard Kestrel' : '{n} civilian aboard Kestrel', { n: p.passengers }), 'good');
         g.comms.say('pilot', ['Civilians aboard. Heading home.', "Got 'em! Bringing 'em home, Meridian."], 1, 'aboard', 10);
       }
     }
@@ -110,7 +111,7 @@ export class Compound extends Entity {
     g.rescue.lost += n;
     g.addScore(-150 * n, this.x, this.y + 12, this.z, 'CIVILIANS');
     g.stats.civilians += n;
-    g.comms.ticker(`Explosion at the ${this.island.name} compound: ${n} civilians killed`, 'alert');
+    g.comms.ticker(t('Explosion at the {island} compound: {n} civilians killed', { island: this.island.name, n }), 'alert');
     g.comms.say('control', 'You hit the compound! There were civilians in there, Kestrel!', 2);
   }
 }
@@ -155,7 +156,7 @@ export class Rescue {
     const g = this.g;
     if (!this.briefed && g.state === 'playing' && g.time > 28 && this.compounds.length) {
       this.briefed = true;
-      g.comms.ticker(`INTEL: Combine holding civilians at ${this.compounds.length} island compounds`, 'alert');
+      g.comms.ticker(t('INTEL: Combine holding civilians at {n} island compounds', { n: this.compounds.length }), 'alert');
       g.comms.say('control', 'Kestrel, the Combine is holding civilians in island compounds. Knock out the guard towers, hover low over the yard, and bring them home.', 1);
     }
   }
@@ -167,7 +168,7 @@ export class Rescue {
     p.passengers = 0;
     this.rescued += n;
     g.addScore(300 * n, p.x, p.alt + 10, p.z, 'RESCUE');
-    g.comms.ticker(`${n} civilian${n > 1 ? 's' : ''} rescued: ${this.rescued} of ${this.total} safe`, 'good');
+    g.comms.ticker(t(n > 1 ? '{n} civilians rescued: {saved} of {total} safe' : '{n} civilian rescued: {saved} of {total} safe', { n, saved: this.rescued, total: this.total }), 'good');
     g.comms.say('control', ['Civilians are safe with us. Outstanding work, Kestrel.', 'Medics have them. Well done, Kestrel.'], 1, 'rescued', 5);
     if (this.rescued >= this.total && this.total > 0) g.ach.unlock('safe_passage');
   }
@@ -178,7 +179,7 @@ export class Rescue {
     if (n <= 0) return;
     p.passengers = 0;
     this.lost += n;
-    g.comms.ticker(`${n} rescued civilian${n > 1 ? 's' : ''} lost with the gunship`, 'alert');
+    g.comms.ticker(t(n > 1 ? '{n} rescued civilians lost with the gunship' : '{n} rescued civilian lost with the gunship', { n }), 'alert');
     g.comms.say('control', 'We lost the civilians with the gunship. Terrible news.', 1);
   }
 }

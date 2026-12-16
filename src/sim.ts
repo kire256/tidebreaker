@@ -1,5 +1,6 @@
 // The bay economy: foundries produce goods, convoys trade them between islands and to the drydock,
 // deliveries upgrade foundries and finance new defenses; the drydock assembles the dreadnought.
+import { t, getLang } from './i18n';
 import * as THREE from 'three';
 import type { Game } from './game';
 import { Factory, Freighter, AAGun, SAMSite, Tank, PatrolBoat, Jet, Bomber, Battleship, Entity, applyMark } from './entities';
@@ -66,7 +67,7 @@ export class BaySim {
         from.stock -= 30;
         const fr = new Freighter(g, from, to, 30);
         g.add(fr);
-        if (Math.random() < 0.5) g.comms.ticker(`Convoy departs ${from.island.name} bound for ${to === 'shipyard' ? 'the Anvil drydock' : to.island.name}`, 'enemy');
+        if (Math.random() < 0.5) g.comms.ticker(to === 'shipyard' ? t('Convoy departs {from} bound for the Anvil drydock', { from: from.island.name }) : t('Convoy departs {from} bound for {to}', { from: from.island.name, to: to.island.name }), 'enemy');
       }
     }
     // spend stock on defenses
@@ -87,12 +88,12 @@ export class BaySim {
         const jet = new Jet(g, h.door.x, h.door.y, Math.PI / 2, h.makeLaunch(16, 128, 170));
         applyMark(jet, this.topMark);
         g.add(jet);
-        g.comms.ticker('Interceptor taxiing out at Gullrest', 'alert');
+        g.comms.ticker(t('Interceptor taxiing out at Gullrest'), 'alert');
       }
       if (h.alive) this.bomberT -= dt;
       if (!this.bomberWarned && this.bomberT < 25 && g.carrier.alive) {
         this.bomberWarned = true;
-        g.comms.ticker('INTERCEPT: Combine bomber wing fuelling at Gullrest', 'alert');
+        g.comms.ticker(t('INTERCEPT: Combine bomber wing fuelling at Gullrest'), 'alert');
         g.comms.say('control', 'Kestrel, we intercepted chatter. Heavy bombers are fuelling at Gullrest. They will be coming for us.', 2);
       }
       if (this.bomberT <= 0 && g.canLaunch && g.carrier.alive) {
@@ -100,7 +101,7 @@ export class BaySim {
         this.bomberWarned = this.bomberT > 25 ? false : true;
         const n = clamp(1 + Math.floor((g.time - d.bomberStart) / 200), 1, 3);
         for (let i = 0; i < n; i++) this.queue.push({ t: i * 8, run: () => g.add(new Bomber(g, h.door.x, h.door.y, (i - (n - 1) / 2) * 30, h.makeLaunch(11, 52, 150))) });
-        g.comms.ticker(`${n} bomber${n > 1 ? 's' : ''} taking off for the Meridian!`, 'alert');
+        g.comms.ticker(t(n > 1 ? '{n} bombers taking off for the Meridian!' : '{n} bomber taking off for the Meridian!', { n }), 'alert');
         g.comms.say('control', n > 1 ? 'Bomber formation inbound on the Meridian! Intercept, Kestrel!' : 'Bomber inbound on the Meridian! Take it down!', 2);
         g.audio.warn();
       }
@@ -113,7 +114,7 @@ export class BaySim {
   levelUp(f: Factory) {
     f.upgrade = 0;
     f.setLevel(f.level + 1);
-    this.g.comms.ticker(`${f.island.name} foundry expands to grade ${f.level}`, 'enemy');
+    this.g.comms.ticker(t('{island} foundry expands to grade {n}', { island: f.island.name, n: f.level }), 'enemy');
     if (f.level === 3) this.g.comms.say('control', `Kestrel, the ${f.island.name} foundry has expanded. Expect missile sites there now.`, 1, 'lvl', 20);
   }
 
@@ -124,7 +125,7 @@ export class BaySim {
     const g = this.g;
     f.mark = mk;
     for (const e of f.defenses) if (e.alive) applyMark(e, mk);
-    g.comms.ticker(`${f.island.name} foundry now fields Mk ${mk === 2 ? 'II' : 'III'} vehicles`, 'enemy');
+    g.comms.ticker(t('{island} foundry now fields Mk {mk} vehicles', { island: f.island.name, mk: mk === 2 ? 'II' : 'III' }), 'enemy');
     if (!this.marksAnnounced.has(mk)) {
       this.marksAnnounced.add(mk);
       if (mk === 2) g.comms.say('control', 'Heads up, Kestrel. Their foundries are turning out upgraded vehicles. Mark two armour is tougher and hits harder.', 1);
@@ -156,7 +157,7 @@ export class BaySim {
     f.defenses.push(e);
     g.add(e);
     g.particles.sparks(e.x, e.y + 3, e.z, 8);
-    if (Math.random() < 0.35) g.comms.ticker(`New ${e.label.toLowerCase()} deployed on ${f.island.name}`, 'enemy');
+    if (Math.random() < 0.35) g.comms.ticker(t('New {unit} deployed on {island}', { unit: getLang() === 'en' ? e.label.toLowerCase() : t(e.label), island: f.island.name }), 'enemy');
   }
 
   delivered(fr: Freighter) {
@@ -166,7 +167,7 @@ export class BaySim {
         const before = this.progress;
         this.progress += fr.cargo * 0.11 * g.diff.prod;
         this.checkMilestones(before);
-        g.comms.ticker(`Steel delivered to the Anvil drydock — Leviathan ${Math.floor(this.progress)}%`, 'enemy');
+        g.comms.ticker(t('Steel delivered to the Anvil drydock — Leviathan {n}%', { n: Math.floor(this.progress) }), 'enemy');
       }
     } else if (fr.to.alive) {
       fr.to.stock += fr.cargo;
@@ -179,7 +180,7 @@ export class BaySim {
     for (const m of [25, 50, 75, 90]) {
       if (before < m && this.progress >= m && !this.milestones.has(m + this.battleshipsBuilt * 1000)) {
         this.milestones.add(m + this.battleshipsBuilt * 1000);
-        this.g.comms.ticker(`INTEL: Leviathan hull ${m}% complete at the Anvil drydock`, 'alert');
+        this.g.comms.ticker(t('INTEL: Leviathan hull {n}% complete at the Anvil drydock', { n: m }), 'alert');
         if (m >= 50) this.g.comms.say('control', m === 90 ? 'Kestrel, the Leviathan is nearly finished. Bombing the drydock will set them back.' : `Intel says the Leviathan is ${m} percent complete.`, 1);
         if (m === 50) this.g.comms.say('enemy', 'Citizens of the Reach. The Leviathan rises. Your liberators will sink beneath it.', 1);
       }
@@ -190,7 +191,7 @@ export class BaySim {
     if (!this.building) return;
     this.progress = Math.max(0, this.progress - 4.5);
     this.g.shipyard.setProgress(this.progress / 100);
-    this.g.comms.ticker(`Drydock hit! Leviathan construction set back to ${Math.floor(this.progress)}%`, 'good');
+    this.g.comms.ticker(t('Drydock hit! Leviathan construction set back to {n}%', { n: Math.floor(this.progress) }), 'good');
     this.g.addScore(150, this.g.shipyard.x, 20, this.g.shipyard.z, 'SABOTAGE');
   }
 
@@ -203,10 +204,10 @@ export class BaySim {
     this.battleship = new Battleship(g, sy.x, sy.z, this.battleshipsBuilt);
     g.add(this.battleship);
     sy.setProgress(0);
-    g.comms.ticker(`${this.battleship.label.toUpperCase()} HAS LAUNCHED — dreadnought under way toward the Meridian`, 'alert');
+    g.comms.ticker(t('{ship} HAS LAUNCHED — dreadnought under way toward the Meridian', { ship: t(this.battleship.label).toUpperCase() }), 'alert');
     g.comms.say('enemy', 'The Leviathan sails. Meridian, you have one hour to strike your colours.', 2);
     g.comms.say('control', 'Kestrel, the Leviathan is under way and heading for us! Sink it before it reaches gun range!', 2);
-    g.hud.bigMessage(`${this.battleship.label.toUpperCase()} LAUNCHED`, 'alert');
+    g.hud.bigMessage(t('{ship} LAUNCHED', { ship: t(this.battleship.label).toUpperCase() }), 'alert');
     g.audio.alarm();
   }
 

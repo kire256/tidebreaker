@@ -1,6 +1,7 @@
 // Radio voice-overs (browser speech synthesis), subtitles and the scrolling news ticker.
 import type { Audio } from './audio';
 import { pick } from './util';
+import { t } from './i18n';
 import { VOICE_CLIPS } from './voice-clips';
 
 /** must match tools/lines.mjs */
@@ -88,7 +89,7 @@ export class Comms {
     if (!line) { this.speaking = false; this.audio.setDuck(false); return; }
     this.speaking = true;
     const sp = SPEAKERS[line.speaker];
-    this.subtitleEl.innerHTML = `<b style="color:${sp.color}">${sp.name}:</b> ${line.text}`;
+    this.subtitleEl.innerHTML = `<b style="color:${sp.color}">${t(sp.name)}:</b> ${t(line.text)}`;
     this.subtitleEl.classList.add('show');
     if (line.speaker !== 'narrator') this.audio.radioClick();
     const fallbackDur = 1.2 + line.text.length * 0.065;

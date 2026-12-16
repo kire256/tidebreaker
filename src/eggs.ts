@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import { makeDuck, makeSeaStack } from './models';
+import { t } from './i18n';
 import { heightAt, ISLANDS, addFootprint, findLandSpot } from './world';
 import { BreakRoom } from './entities';
 import { dist } from './util';
@@ -67,7 +68,7 @@ export class Eggs {
       this.duck.scale.setScalar(1.15);
       body.add(this.duck);
       g.audio.squeak?.();
-      g.hud.float(p.x, p.alt + 6, p.z, 'QUACK', 'good');
+      g.hud.float(p.x, p.alt + 6, p.z, t('QUACK'), 'good');
       return;
     }
     // ride along with a little wobble

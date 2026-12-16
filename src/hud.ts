@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { FORWARD_PAD } from './player';
 import * as THREE from 'three';
 import type { Game } from './game';
@@ -58,7 +59,7 @@ export class HUD {
   }
   private zoomTimer = 0;
   zoomTag(name: string) {
-    const el = $('zoom-tag'); el.innerHTML = `ZOOM <b>${name}</b>`; el.classList.add('show');
+    const el = $('zoom-tag'); el.innerHTML = `${t('ZOOM')} <b>${t(name)}</b>`; el.classList.add('show');
     clearTimeout(this.zoomTimer); this.zoomTimer = window.setTimeout(() => el.classList.remove('show'), 1200);
   }
   hurt() { this.hurtT = 0.35; }
@@ -76,7 +77,7 @@ export class HUD {
     const el = document.getElementById('ach-toast');
     if (!a || !el) { this.achBusy = false; return; }
     this.achBusy = true;
-    el.innerHTML = `<div class="ach-ico">${a.icon}</div><div><div class="ach-head">ACHIEVEMENT UNLOCKED</div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div></div>`;
+    el.innerHTML = `<div class="ach-ico">${a.icon}</div><div><div class="ach-head">${t('ACHIEVEMENT UNLOCKED')}</div><div class="ach-name">${t(a.name)}</div><div class="ach-desc">${t(a.desc)}</div></div>`;
     el.classList.add('show');
     setTimeout(() => { el.classList.remove('show'); setTimeout(() => this.nextAch(), 450); }, 3600);
   }
@@ -121,11 +122,11 @@ export class HUD {
     this.carrierFlashT -= dt;
     const bs = g.sim.battleship;
     if (bs && bs.alive) {
-      $('lev-label').textContent = `${bs.label.toUpperCase()} HULL`;
+      $('lev-label').textContent = t('{ship} HULL', { ship: t(bs.label).toUpperCase() });
       ($('lev-fill') as HTMLElement).style.width = `${clamp(bs.hp / bs.maxHp, 0, 1) * 100}%`;
       $('lev-bar').classList.add('active');
     } else {
-      $('lev-label').textContent = g.sim.building ? `LEVIATHAN CONSTRUCTION ${Math.floor(g.sim.progress)}%` : 'DRYDOCK IDLE';
+      $('lev-label').textContent = g.sim.building ? t('LEVIATHAN CONSTRUCTION {n}%', { n: Math.floor(g.sim.progress) }) : t('DRYDOCK IDLE');
       ($('lev-fill') as HTMLElement).style.width = `${g.sim.progress}%`;
       $('lev-bar').classList.remove('active');
     }
@@ -134,12 +135,12 @@ export class HUD {
     let status = '';
     if (p.state === 'landed') {
       const deck = p.pad.carrier, busy = p.bombs < p.maxBombs || p.flares < p.maxFlares || (deck && p.hp < p.maxHp);
-      status = deck ? (busy ? 'ON DECK — REARMING & REPAIRING' : 'ON DECK — READY. THRUST TO LIFT OFF')
-        : (busy ? 'FORWARD PAD — REARMING (NO REPAIRS)' : 'FORWARD PAD — READY. THRUST TO LIFT OFF');
+      status = deck ? (busy ? t('ON DECK — REARMING & REPAIRING') : t('ON DECK — READY. THRUST TO LIFT OFF'))
+        : (busy ? t('FORWARD PAD — REARMING (NO REPAIRS)') : t('FORWARD PAD — READY. THRUST TO LIFT OFF'));
     }
-    else if (p.state === 'landing') status = 'LANDING';
-    else if (p.bombs === 0) status = 'OUT OF BOMBS — RETURN TO MERIDIAN';
-    else if (p.hp < 35) status = 'DAMAGE CRITICAL — RETURN TO MERIDIAN';
+    else if (p.state === 'landing') status = t('LANDING');
+    else if (p.bombs === 0) status = t('OUT OF BOMBS — RETURN TO MERIDIAN');
+    else if (p.hp < 35) status = t('DAMAGE CRITICAL — RETURN TO MERIDIAN');
     $('status-line').textContent = status;
     $('status-line').classList.toggle('warn', p.bombs === 0 || p.hp < 35);
     // vignette

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import * as THREE from 'three';
 import type { Game } from './game';
 import type { Input } from './input';
@@ -247,7 +248,7 @@ export class Player {
         this.state = 'landed';
         this.x = pad.x; this.z = pad.z; this.vx = this.vz = 0;
         if (g.state === 'playing') {
-          g.comms.ticker(pad.carrier ? 'Kestrel on deck — rearming' : 'Kestrel down at the Palm Cay forward pad — rearming, no repairs', 'good');
+          g.comms.ticker(pad.carrier ? t('Kestrel on deck — rearming') : t('Kestrel down at the Palm Cay forward pad — rearming, no repairs'), 'good');
           if (this.bombs < this.maxBombs) g.comms.say('control', ['Welcome back, Kestrel. Rearming now.', 'Good to see you, Kestrel. Deck crew is loading bombs.'], 0, 'land', 30);
         }
         g.onLanded();

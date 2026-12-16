@@ -1,3 +1,4 @@
+import { t, getLang } from './i18n';
 import * as THREE from 'three';
 import { MenuFlyby } from './flyby';
 import type { Cheats } from './debug';
@@ -99,7 +100,7 @@ export class Game {
   markDebug() {
     if (this.debugUsed) return;
     this.debugUsed = true; this.ach.blocked = true;
-    this.comms.ticker('DEBUG TOOLS ON: achievements and best score are off for this mission', 'alert');
+    this.comms.ticker(t('DEBUG TOOLS ON: achievements and best score are off for this mission'), 'alert');
   }
   /** carrier-lost victory set dressing on Palm Cay (survivors, lifeboats, bonfires) */
   vigil: { group: THREE.Group; fires: THREE.Vector3[]; crew: THREE.Object3D[] } | null = null;
@@ -171,14 +172,14 @@ export class Game {
 
     this.env = new Environment(this.scene);
     if (mobile) this.env.sun.shadow.mapSize.set(1024, 1024);
-    this.input.onGamepadChange = (on) => { if (this.state === 'playing') this.comms.ticker(on ? 'Gamepad connected: left stick flies, right stick aims' : 'Gamepad disconnected', 'info'); };
+    this.input.onGamepadChange = (on) => { if (this.state === 'playing') this.comms.ticker(on ? t('Gamepad connected: left stick flies, right stick aims') : t('Gamepad disconnected'), 'info'); };
     this.scene.add(buildTerrain());
     this.water = new Water(mobile ? 160 : 240);
     this.weather = new Weather(this.scene, mobile ? 1200 : 2600);
     this.weather.onChange = (on, heavy) => {
       if (this.state !== 'playing') return;
-      if (on) { this.comms.ticker(heavy ? 'Storm warning — heavy squall over the Reach' : 'Rain moving in over the bay', 'alert'); this.comms.say('control', heavy ? 'Kestrel, a storm is rolling over the Reach. Their gunners will have a hard time seeing you.' : 'Kestrel, a squall is moving in. Visibility is dropping.', 0, 'wx', 60); }
-      else { this.comms.ticker('Skies clearing over the Reach', 'info'); }
+      if (on) { this.comms.ticker(heavy ? t('Storm warning — heavy squall over the Reach') : t('Rain moving in over the bay'), 'alert'); this.comms.say('control', heavy ? 'Kestrel, a storm is rolling over the Reach. Their gunners will have a hard time seeing you.' : 'Kestrel, a squall is moving in. Visibility is dropping.', 0, 'wx', 60); }
+      else { this.comms.ticker(t('Skies clearing over the Reach'), 'info'); }
     };
     this.weather.onThunder = (delay, power) => { this.audio.thunder(delay, power); this.rumble(0.25 * power, 220); };
     this.applyQuality();
@@ -585,11 +586,11 @@ export class Game {
   addScore(n: number, x: number, y: number, z: number, label?: string) {
     this.score = Math.max(0, this.score + n);
     if (this.score >= 30000 && this.state === 'playing') this.ach.unlock('high_roller');
-    this.hud.float(x, y, z, `${label ? label + ' ' : ''}${n > 0 ? '+' : ''}${n}`, n < 0 ? 'bad' : '');
+    this.hud.float(x, y, z, `${label ? t(label) + ' ' : ''}${n > 0 ? '+' : ''}${n}`, n < 0 ? 'bad' : '');
     if (this.bonusAt.length && this.score >= this.bonusAt[0]) {
       this.bonusAt.shift();
       this.lives++;
-      this.hud.bigMessage('BONUS GUNSHIP', 'good', 2.5);
+      this.hud.bigMessage(t('BONUS GUNSHIP'), 'good', 2.5);
       this.audio.pickup();
       this.comms.say('control', 'Kestrel, a replacement airframe just arrived on deck. You have another life.', 1);
     }
@@ -610,8 +611,8 @@ export class Game {
         if (this.weather.rain > 0.3) this.ach.unlock('storm_rider');
         if (this.env.night > 0.6) this.ach.unlock('night_owl');
         const left = this.factories.filter((f) => f.alive).length;
-        this.comms.ticker(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED — ${left} remaining`, 'good');
-        this.hud.bigMessage(`${(e as Factory).island.name.toUpperCase()} FOUNDRY DESTROYED`, 'good');
+        this.comms.ticker(t('{island} FOUNDRY DESTROYED — {n} remaining', { island: (e as Factory).island.name.toUpperCase(), n: left }), 'good');
+        this.hud.bigMessage(t('{island} FOUNDRY DESTROYED', { island: (e as Factory).island.name.toUpperCase() }), 'good');
         this.ambient.scare(e.x, e.z, 200);
         if (left === 0) { this.startVictory(); return; }
         this.comms.say('pilot', ["Foundry's down!", "Direct hit. That foundry's burning!", 'Target destroyed. Scratch one foundry.'], 1);
@@ -624,7 +625,7 @@ export class Game {
       case 'freighter':
         this.stats.convoys++;
         if (byPlayer && this.stats.convoys >= 5) this.ach.unlock('convoy_hunter');
-        this.comms.ticker(`Combine freighter sunk${(e as any).to === 'shipyard' ? ' — drydock deliveries delayed' : ''}`, 'good');
+        this.comms.ticker((e as any).to === 'shipyard' ? t('Combine freighter sunk — drydock deliveries delayed') : t('Combine freighter sunk'), 'good');
         this.comms.say('pilot', ["Freighter's going down.", 'Convoy ship sunk.', "That cargo's feeding the fishes now."], 0, 'convoy', 15);
         break;
       case 'jet':
@@ -634,39 +635,39 @@ export class Game {
           this.ach.count('aircraft', 1, 25, 'sky_sweeper');
           if (e.kind === 'bomber') this.ach.unlock('bomber_bane');
         }
-        this.comms.ticker(`${e.label} shot down${byPlayer ? '' : ' by Meridian point defense'}`, 'good');
+        this.comms.ticker(byPlayer ? t('{unit} shot down', { unit: t(e.label) }) : t('{unit} shot down by Meridian point defense', { unit: t(e.label) }), 'good');
         if (byPlayer) this.comms.say('pilot', e.kind === 'bomber' ? ['Bomber down!', 'Splash one heavy!'] : ['Splash one bandit!', 'Fighter down!', 'Got him!'], 0, 'air', 10);
         break;
       case 'battleship':
         this.stats.battleships++;
         this.ach.unlock('leviathan_down');
         this.sim.battleshipSunk();
-        this.hud.bigMessage(`${e.label.toUpperCase()} SUNK`, 'good', 4);
-        this.comms.ticker(`${e.label.toUpperCase()} SUNK — the dreadnought is going down`, 'good');
+        this.hud.bigMessage(t('{ship} SUNK', { ship: t(e.label).toUpperCase() }), 'good', 4);
+        this.comms.ticker(t('{ship} SUNK — the dreadnought is going down', { ship: t(e.label).toUpperCase() }), 'good');
         this.comms.say('control', 'The Leviathan is going down! Magnificent work, Kestrel!', 2);
         this.comms.say('enemy', 'This changes nothing. The drydock is already laying a new keel.', 1);
         break;
       case 'hangar':
         this.ach.unlock('grounded');
-        this.comms.ticker('GULLREST AIRBASE DESTROYED — Combine air power grounded', 'good');
-        this.hud.bigMessage('AIRBASE DESTROYED', 'good');
+        this.comms.ticker(t('GULLREST AIRBASE DESTROYED — Combine air power grounded'), 'good');
+        this.hud.bigMessage(t('AIRBASE DESTROYED'), 'good');
         this.comms.say('control', 'Gullrest airbase is out of action. That grounds their fighters and bombers until they rebuild it. Nice flying.', 1);
         break;
       case 'runway':
-        this.hud.bigMessage('RUNWAY CRATERED', 'good', 3);
-        this.comms.ticker('GULLREST RUNWAY CRATERED: no launches until it is repaired', 'good');
+        this.hud.bigMessage(t('RUNWAY CRATERED'), 'good', 3);
+        this.comms.ticker(t('GULLREST RUNWAY CRATERED: no launches until it is repaired'), 'good');
         this.comms.say('control', 'Runway is cratered! Nothing takes off from Gullrest until they fill those holes.', 1);
         break;
       case 'radar':
         this.ach.unlock('lights_out');
-        this.comms.ticker('Tern Rock radar destroyed — Combine gunners are flying blind', 'good');
+        this.comms.ticker(t('Tern Rock radar destroyed — Combine gunners are flying blind'), 'good');
         this.comms.say('control', 'Radar is down. Their gunners will be a lot less accurate now.', 1);
         break;
       case 'house':
       case 'fishing':
         if (byPlayer) {
           this.stats.civilians++;
-          this.comms.ticker(`Civilian ${e.kind === 'house' ? 'home' : 'fishing boat'} hit on the Reach — the islanders are watching`, 'alert');
+          this.comms.ticker(e.kind === 'house' ? t('Civilian home hit on the Reach — the islanders are watching') : t('Civilian fishing boat hit on the Reach — the islanders are watching'), 'alert');
           this.comms.say('control', ['Kestrel, check your fire! Those are civilians!', 'Watch your aim, that was a civilian target.'], 1, 'civ', 15);
         }
         break;
@@ -699,7 +700,7 @@ export class Game {
     this.stats.deaths++;
     if (this.lives <= 0) { this.startDefeat('lives'); return; }
     this.respawnT = 3.2;
-    this.comms.ticker(`Kestrel down — ${this.lives} gunship${this.lives > 1 ? 's' : ''} remaining`, 'alert');
+    this.comms.ticker(this.lives > 1 ? t('Kestrel down — {n} gunships remaining', { n: this.lives }) : t('Kestrel down — {n} gunship remaining', { n: this.lives }), 'alert');
   }
 
   /** screen-relative stick vector (x right, y down) to a world x/z direction for the current camera */
@@ -737,12 +738,12 @@ export class Game {
     this.audio.startRotor();
     this.audio.music?.play('game');
     this.player.respawn();
-    this.comms.ticker('Operation Tidebreaker is under way', 'good');
+    this.comms.ticker(t('Operation Tidebreaker is under way'), 'good');
     if (this.op.id === 1) this.comms.say('control', 'Kestrel, Meridian Control. You are cleared for launch. Six foundries, one dreadnought. Make them count.', 1);
     else if (this.op.id === 2) this.comms.say('control', 'Kestrel, Meridian Control. Operation Ember Tide is go. Eight foundries this time, and they are ready for you.', 1);
     else this.comms.say('control', 'Kestrel, Meridian Control. Operation Iron Crown is go. Ten foundries, all fortified. This is the big one.', 1);
     this.comms.say('pilot', 'Copy, Meridian. Kestrel lifting.', 1);
-    this.hud.bigMessage(`DESTROY THE ${['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'][this.factories.length] ?? this.factories.length} FOUNDRIES`, 'info', 4);
+    this.hud.bigMessage(t('DESTROY THE {n} FOUNDRIES', { n: getLang() === 'en' ? (['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'][this.factories.length] ?? this.factories.length) : this.factories.length }), 'info', 4);
   }
 
   togglePause() {
@@ -767,7 +768,7 @@ export class Game {
     if (this.op.id === 3) a.unlock('iron_crown');
     const newlyUnlocked = this.op.id > this.opsWon && this.op.id < OPERATIONS.length;
     if (this.op.id > this.opsWon) store.set('tidebreaker.opsWon', String(this.op.id));
-    if (newlyUnlocked) this.comms.ticker(license.opAllowed(this.op.id + 1) ? `NEW OPERATION UNLOCKED: ${OPERATIONS[this.op.id].name.toUpperCase()}` : `NEXT UP: ${OPERATIONS[this.op.id].name.toUpperCase()}, in the full version`, 'good');
+    if (newlyUnlocked) this.comms.ticker(license.opAllowed(this.op.id + 1) ? t('NEW OPERATION UNLOCKED: {op}', { op: t(OPERATIONS[this.op.id].name).toUpperCase() }) : t('NEXT UP: {op}, in the full version', { op: t(OPERATIONS[this.op.id].name).toUpperCase() }), 'good');
     if (d === 'veteran' || d === 'ace') a.unlock('veteran_win');
     if (d === 'ace') a.unlock('ace_win');
     if (s.deaths === 0) a.unlock('not_a_scratch');
@@ -779,8 +780,8 @@ export class Game {
     this.cine = { t: 0, phase: 0, kind: 'victory', landedAt: -1, fw: 0, flotilla: [] };
     this.timeScale = 0.3;
     this.comms.stopAll();
-    this.hud.bigMessage('ALL FOUNDRIES DESTROYED', 'good', 5);
-    this.comms.ticker('THE CINDER COMBINE HAS COLLAPSED — the Reach is free', 'good');
+    this.hud.bigMessage(t('ALL FOUNDRIES DESTROYED'), 'good', 5);
+    this.comms.ticker(t('THE CINDER COMBINE HAS COLLAPSED — the Reach is free'), 'good');
     this.audio.explosion(3, 1);
     this.shake(2);
   }
@@ -788,8 +789,8 @@ export class Game {
   /** the Meridian is sunk: the fight goes on from the Palm Cay forward pad (rearm only, no repairs) */
   carrierLost() {
     this.carrierSunk = true;
-    this.hud.bigMessage('MERIDIAN LOST', 'alert', 4);
-    this.comms.ticker('CVS MERIDIAN SUNK: Kestrel diverts to the Palm Cay forward pad', 'alert');
+    this.hud.bigMessage(t('MERIDIAN LOST'), 'alert', 4);
+    this.comms.ticker(t('CVS MERIDIAN SUNK: Kestrel diverts to the Palm Cay forward pad'), 'alert');
     this.comms.say('control', 'Meridian is going down! Abandon ship! Kestrel, divert to the forward pad on Palm Cay. You can rearm there, but there is no repair crew.', 2);
     this.comms.say('enemy', 'Your carrier is at the bottom of the bay. Land and surrender, pilot.', 1);
     this.audio.alarm();
@@ -806,11 +807,11 @@ export class Game {
     this.audio.music?.play('defeat');
     document.body.classList.add('cinematic');
     if (reason === 'carrier') {
-      this.hud.bigMessage('THE MERIDIAN IS LOST', 'alert', 6);
+      this.hud.bigMessage(t('THE MERIDIAN IS LOST'), 'alert', 6);
       this.comms.say('control', 'All hands, abandon ship. Abandon ship.', 2);
       this.comms.say('enemy', 'The Reach belongs to the Combine. It always will.', 1);
     } else {
-      this.hud.bigMessage('NO GUNSHIPS REMAIN', 'alert', 6);
+      this.hud.bigMessage(t('NO GUNSHIPS REMAIN'), 'alert', 6);
       this.comms.say('control', 'Kestrel is down. We have no more aircraft. Meridian is withdrawing.', 2);
       this.comms.say('enemy', 'Run home, Meridian. The Leviathan will find you anyway.', 1);
     }
@@ -848,21 +849,21 @@ export class Game {
     const isBest = fs.total > best && !this.debugUsed;
     if (isBest) store.set('tidebreaker.best', String(fs.total));
     const s = this.stats;
-    const row = (k: string, v: string | number) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-    el.querySelector('.db-title')!.textContent = victory ? 'OPERATION TIDEBREAKER — VICTORY' : 'OPERATION TIDEBREAKER — FAILED';
-    el.querySelector('.db-sub')!.textContent = victory
+    const row = (k: string, v: string | number) => `<tr><td>${t(k)}</td><td>${v}</td></tr>`;
+    el.querySelector('.db-title')!.textContent = t(victory ? 'OPERATION TIDEBREAKER — VICTORY' : 'OPERATION TIDEBREAKER — FAILED');
+    el.querySelector('.db-sub')!.textContent = t(victory
       ? (this.carrierSunk
         ? 'The foundries are silent and the Reach is free, but the Meridian did not come home. Tonight her crew watches the fireworks from the beach at Palm Cay, and the islanders keep the fires burning for her.'
         : 'The foundries are silent. Fishing boats are back on the water, and for the first time in two years the Reach sleeps without the glow of the furnaces.')
-      : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.';
-    el.querySelector('.db-stats')!.innerHTML = `      <div class="db-breakdown">${fs.parts.map(([k, v]) => `<span>${k} <b>${v < 0 ? '−' : '+'}${Math.abs(v).toLocaleString()}</b></span>`).join('')}${fs.mult !== 1 ? `<span>${this.diff.name} <b>×${fs.mult}</b></span>` : ''}</div>
-      <div class="db-score">SCORE ${fs.total.toLocaleString()} ${isBest ? '<span class="best">NEW BEST</span>' : `<span class="prev">best ${best.toLocaleString()}</span>`}</div>
-      <div class="db-rank">RANK: ${this.rank(victory)}</div>
+      : this.cine?.kind === 'carrier' ? 'The Meridian slipped beneath the waves. The Combine\'s grip on the Reach tightens.' : 'Without a gunship, the Meridian had no choice but to withdraw. The Reach waits for another chance.');
+    el.querySelector('.db-stats')!.innerHTML = `      <div class="db-breakdown">${fs.parts.map(([k, v]) => `<span>${t(k)} <b>${v < 0 ? '−' : '+'}${Math.abs(v).toLocaleString()}</b></span>`).join('')}${fs.mult !== 1 ? `<span>${t(this.diff.name)} <b>×${fs.mult}</b></span>` : ''}</div>
+      <div class="db-score">${t('SCORE')} ${fs.total.toLocaleString()} ${isBest ? `<span class="best">${t('NEW BEST')}</span>` : `<span class="prev">${t('best {n}', { n: best.toLocaleString() })}</span>`}</div>
+      <div class="db-rank">${t('RANK: {rank}', { rank: t(this.rank(victory)) })}</div>
       <div class="db-hs"></div>
       <table>
       ${row('Mission time', fmtTime(this.time))}
-      ${row('Operation', this.op.name)}
-      ${row('Difficulty', this.diff.name)}
+      ${row('Operation', t(this.op.name))}
+      ${row('Difficulty', t(this.diff.name))}
       ${row('Foundries destroyed', `${s.factories} / ${this.factories.length}`)}
       ${row('Dreadnoughts sunk', s.battleships)}
       ${row('Convoy ships sunk', s.convoys)}
@@ -873,8 +874,8 @@ export class Game {
       ${row('Gunships lost', s.deaths)}
       ${row('Civilian targets hit', s.civilians)}
       ${row('Civilians rescued', `${this.rescue.rescued} / ${this.rescue.total}`)}
-      ${row('Meridian hull', this.carrier.alive ? `${Math.max(0, Math.round(this.carrier.hp))}%` : 'Sunk')}
-      ${this.debugUsed ? row('Debug tools', 'Used (no achievements or best score)') : ''}
+      ${row('Meridian hull', this.carrier.alive ? `${Math.max(0, Math.round(this.carrier.hp))}%` : t('Sunk'))}
+      ${this.debugUsed ? row('Debug tools', t('Used (no achievements or best score)')) : ''}
       </table>`;
     const hs = el.querySelector<HTMLElement>('.db-hs')!;
     const again = document.getElementById('btn-again')!;
@@ -882,7 +883,7 @@ export class Game {
       again.style.display = 'none';
       initials.open(hs, place, (name) => {
         const at = addScore({ name, score: fs.total, op: this.op.name, diff: this.diff.name, victory, date: Date.now() });
-        hs.innerHTML = `<div class="hs-head">HIGH SCORES</div>${scoresTable(at)}`;
+        hs.innerHTML = `<div class="hs-head">${t('HIGH SCORES')}</div>${scoresTable(at)}`;
         again.style.display = '';
         this.onScoreSaved?.();
       });
@@ -977,7 +978,7 @@ export class Game {
       if (intensity === 3) this.audio.music?.play('alarm');
       else { this.audio.music?.play('game'); if (this.audio.music) this.audio.music.intensity = intensity; }
       this.audio.setRotor(p.state === 'dead' ? 0 : p.state === 'landed' ? 0.5 : 1, p.speed / 96);
-      if (this.env.night > 0.6 && !(this as any)._nightAnnounced) { (this as any)._nightAnnounced = true; this.comms.ticker('Nightfall over the Reach — searchlight engaged', 'info'); }
+      if (this.env.night > 0.6 && !(this as any)._nightAnnounced) { (this as any)._nightAnnounced = true; this.comms.ticker(t('Nightfall over the Reach — searchlight engaged'), 'info'); }
       if (this.env.night < 0.3) (this as any)._nightAnnounced = false;
     } else if (this.state === 'victory' || this.state === 'defeat' || this.state === 'intro') {
       this.player.update(dt, null);
@@ -1190,14 +1191,14 @@ export class Game {
         if (this.vigil) for (const cr of this.vigil.crew) cr.userData.cheer = true;
         this.comms.say('admiral', 'This is Admiral Halvorsen. The Meridian did not come home tonight, but she bought the Reach its freedom. Kestrel, every sailor who served aboard her is proud of you.', 2);
         this.comms.say('control', 'All Meridian crew accounted for on Palm Cay. Light the fires, people. We are going home.', 1);
-        this.comms.ticker('Meridian survivors gather on the beach at Palm Cay', 'good');
-        this.comms.ticker('Bonfires lit along the shore in honour of the Meridian', 'good');
-        this.comms.ticker('Fishing fleet sails out to Palm Cay', 'good');
+        this.comms.ticker(t('Meridian survivors gather on the beach at Palm Cay'), 'good');
+        this.comms.ticker(t('Bonfires lit along the shore in honour of the Meridian'), 'good');
+        this.comms.ticker(t('Fishing fleet sails out to Palm Cay'), 'good');
       } else {
         for (const cr of this.carrier.crew) cr.userData.cheer = true;
         this.comms.say('admiral', 'This is Admiral Halvorsen. Kestrel, on behalf of every soul in the Reach: thank you. Fireworks are on the Meridian tonight.', 2);
-        this.comms.ticker('Islanders light bonfires on every beach of the Reach', 'good');
-        this.comms.ticker('Fishing fleet sets out to greet the Meridian', 'good');
+        this.comms.ticker(t('Islanders light bonfires on every beach of the Reach'), 'good');
+        this.comms.ticker(t('Fishing fleet sets out to greet the Meridian'), 'good');
       }
       // fishing flotilla sails out to the carrier (or circles Palm Cay)
       for (let i = 0; i < 10; i++) {

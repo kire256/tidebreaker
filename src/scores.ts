@@ -1,6 +1,7 @@
 // Local high-score table: the top 10 final scores, saved on this device (works offline and in every build),
 // with arcade-style three-letter initials.
 import { store } from './util';
+import { t } from './i18n';
 
 export interface ScoreEntry { name: string; score: number; op: string; diff: string; victory: boolean; date: number }
 
@@ -36,9 +37,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** the table as HTML; `mark` highlights one row */
 export function scoresTable(mark = -1) {
   const list = loadScores();
-  if (!list.length) return '<p class="hs-empty">No scores yet. Fly a mission!</p>';
-  return `<table class="hs-table"><tr><th>#</th><th>NAME</th><th>SCORE</th><th>OPERATION</th><th>DIFFICULTY</th><th></th></tr>${list.map((e, i) =>
-    `<tr class="${i === mark ? 'mark' : ''}"><td>${i + 1}</td><td class="hs-name">${esc(e.name.padEnd(3, ' ')).replace(/ /g, '&nbsp;')}</td><td>${e.score.toLocaleString()}</td><td>${esc(e.op)}</td><td>${esc(e.diff)}</td><td>${e.victory ? '★' : ''}</td></tr>`).join('')}</table>`;
+  if (!list.length) return `<p class="hs-empty">${t('No scores yet. Fly a mission!')}</p>`;
+  return `<table class="hs-table"><tr><th>#</th><th>${t('NAME')}</th><th>${t('SCORE')}</th><th>${t('OPERATION')}</th><th>${t('DIFFICULTY')}</th><th></th></tr>${list.map((e, i) =>
+    `<tr class="${i === mark ? 'mark' : ''}"><td>${i + 1}</td><td class="hs-name">${esc(e.name.padEnd(3, ' ')).replace(/ /g, '&nbsp;')}</td><td>${e.score.toLocaleString()}</td><td>${esc(t(e.op))}</td><td>${esc(t(e.diff))}</td><td>${e.victory ? '★' : ''}</td></tr>`).join('')}</table>`;
 }
 
 /**
@@ -57,8 +58,8 @@ export class InitialsEntry {
     this.chars = [...last].map((c) => Math.max(0, LETTERS.indexOf(c)));
     this.pos = 0; this.done = onDone; this.active = true;
     host.innerHTML = `<div class="hs-entry">
-      <div class="hs-head">NEW HIGH SCORE · #${place + 1}</div>
-      <div class="hs-sub">ENTER YOUR INITIALS</div>
+      <div class="hs-head">${t('NEW HIGH SCORE')} · #${place + 1}</div>
+      <div class="hs-sub">${t('ENTER YOUR INITIALS')}</div>
       <div class="hs-slots">${[0, 1, 2].map((i) => `<div class="hs-slot" data-i="${i}"><button class="hs-up" data-i="${i}" tabindex="-1">▲</button><b></b><button class="hs-down" data-i="${i}" tabindex="-1">▼</button></div>`).join('')}
       <button class="hs-ok" tabindex="-1">OK</button></div></div>`;
     this.el = host;

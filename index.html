@@ -63,7 +63,7 @@
 
   <div id="menu" class="show">
     <div class="menu-inner title-screen">
-      <h1>TIDEBREAKER</h1>
+      <h1 data-no-i18n>TIDEBREAKER</h1>
       <h2>RAID ON THE CINDER REACH</h2>
       <div class="menu-stack">
         <button id="btn-play">PLAY</button>
@@ -96,7 +96,7 @@
   <div id="howto">
     <div class="menu-inner">
       <h2>HOW TO PLAY</h2>
-      <p class="story">The Cinder Combine holds the islands of the Reach, and its foundries are building the <b>Leviathan</b>, a dreadnought that will come for your carrier, the <b>Meridian</b>. You are <b>Kestrel</b>, the Meridian's gunship pilot. Bomb every foundry before the Leviathan sinks the Meridian.</p>
+      <p class="story" data-i18n>The Cinder Combine holds the islands of the Reach, and its foundries are building the <b>Leviathan</b>, a dreadnought that will come for your carrier, the <b>Meridian</b>. You are <b>Kestrel</b>, the Meridian's gunship pilot. Bomb every foundry before the Leviathan sinks the Meridian.</p>
       <ul class="tips">
         <li>Foundries only fall to bombs. Your gun handles everything else.</li>
         <li>Slow down over the Meridian's deck to land, rearm and repair.</li>
@@ -113,7 +113,7 @@
         <img class="book-cover" src="./src/img/book-cover.jpg" alt="Couch Potato Chaos cover" />
         <div class="book-info">
           <div class="book-kicker">MORE FROM THE CREATOR</div>
-          <div class="book-title">Couch Potato Chaos</div>
+          <div class="book-title" data-no-i18n>Couch Potato Chaos</div>
           <div class="book-by">A fantasy LitRPG novel by Erik A Rounds</div>
           <button class="ghost book-link">SEE IT ON AMAZON</button>
         </div>
@@ -138,10 +138,13 @@
   </div></div>
   <div id="ach-toast"></div>
 
-  <div id="debug"><div class="menu-inner"><h2>DEBUG</h2><p id="debug-status"></p><div id="debug-body"></div><button id="btn-debug-back">BACK</button></div></div>
+  <div id="debug"><div class="menu-inner"><h2 data-no-i18n>DEBUG</h2><p id="debug-status"></p><div id="debug-body"></div><button id="btn-debug-back">BACK</button></div></div>
   <div id="options"><div class="menu-inner small">
     <h2>OPTIONS</h2>
     <div class="sliders">
+      <label class="select">Language
+        <select id="opt-lang" data-no-i18n></select>
+      </label>
       <label class="slider">Music <input type="range" id="opt-music" min="0" max="1" step="0.05" /><span class="val" id="val-music"></span></label>
       <label class="slider">Voice <input type="range" id="opt-voicevol" min="0" max="1" step="0.05" /><span class="val" id="val-voicevol"></span></label>
       <label class="slider">Sound effects <input type="range" id="opt-sfx" min="0" max="1" step="0.05" /><span class="val" id="val-sfx"></span></label>
@@ -175,16 +178,16 @@
       <div class="db-stats"></div>
       <button id="btn-again">FLY AGAIN</button>
       <div class="credits"><div class="roll">
-        <h3>TIDEBREAKER</h3>
+        <h3 data-no-i18n>TIDEBREAKER</h3>
         <p>An original game in the tradition of 1980s helicopter raid classics</p>
         <h4>Cast</h4><p>Kestrel · Meridian Control · Admiral Halvorsen · Magnate Orsolya Vex (unseen)</p>
         <h4>World</h4><p>The fourteen islands of the Cinder Reach</p>
-        <h4>Engine</h4><p>three.js · Web Audio · Web Speech</p>
+        <h4>Engine</h4><p data-no-i18n>three.js · Web Audio · Web Speech</p>
         <h4>Music &amp; sound</h4><p>Synthesized live in your browser</p>
         <h4>Thanks</h4><p>To the fishermen of Heron Bank, who kept the lights on</p>
-        <h4>More from the creator</h4><p><i>Couch Potato Chaos</i>, a fantasy LitRPG novel by Erik A Rounds</p>
+        <h4>More from the creator</h4><p data-i18n><i>Couch Potato Chaos</i>, a fantasy LitRPG novel by Erik A Rounds</p>
       </div></div>
-      <div class="db-book">Enjoyed the raid? Try the creator's novel, <a href="#" class="book-link">Couch Potato Chaos</a>.</div>
+      <div class="db-book" data-i18n>Enjoyed the raid? Try the creator's novel, <a href="#" class="book-link">Couch Potato Chaos</a>.</div>
     </div>
   </div>
 
