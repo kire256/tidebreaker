@@ -225,6 +225,31 @@
   "text": "Kestrel, a squall is moving in. Visibility is dropping."
  },
  {
+  "id": "763907eb",
+  "speaker": "pilot",
+  "text": "Bomber down!"
+ },
+ {
+  "id": "682c1206",
+  "speaker": "pilot",
+  "text": "Splash one heavy!"
+ },
+ {
+  "id": "ca472645",
+  "speaker": "pilot",
+  "text": "Splash one bandit!"
+ },
+ {
+  "id": "e7fed003",
+  "speaker": "pilot",
+  "text": "Fighter down!"
+ },
+ {
+  "id": "bc7143e0",
+  "speaker": "pilot",
+  "text": "Got him!"
+ },
+ {
   "id": "4dbe7b64",
   "speaker": "narrator",
   "text": "The Cinder Reach. Nineteen islands, one sheltered bay, and the furnaces of the Cinder Combine burning day and night."

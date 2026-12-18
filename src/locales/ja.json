@@ -445,5 +445,10 @@
  "{unit} shot down": "{unit} を撃墜",
  "{unit} shot down by Meridian point defense": "{unit} をメリディアンの近接防御が撃墜",
  "Combat": "戦闘",
- "Leviathan": "リヴァイアサン"
+ "Leviathan": "リヴァイアサン",
+ "Bomber down!": "爆撃機撃墜！",
+ "Splash one heavy!": "重爆撃機、一機撃墜！",
+ "Splash one bandit!": "敵機一機撃墜！",
+ "Fighter down!": "戦闘機撃墜！",
+ "Got him!": "仕留めた！"
 }

@@ -28,6 +28,9 @@ export function collect(root) {
     // ternary first branches like say('control', cond ? 'A' : `...`)
     const re2 = new RegExp(String.raw`say\(\s*'(\w+)'\s*,\s*[^,'"\[]+?\?\s*(${STR})\s*:\s*(${STR})?`, 'g');
     while ((m = re2.exec(code))) { add(m[1], unq(m[2])); if (m[3]) add(m[1], unq(m[3])); }
+    // ternaries whose branches are arrays: say('pilot', cond ? ['A', 'B'] : ['C'])
+    const re4 = new RegExp(String.raw`say\(\s*'(\w+)'\s*,\s*[^,\[\]]+?\?\s*(\[[^\]]*\])\s*:\s*(\[[^\]]*\])`, 'g');
+    while ((m = re4.exec(code))) for (const s of (m[2] + m[3]).match(new RegExp(STR, 'g'))) add(m[1], unq(s));
     // intro briefing text
     if (f === 'game.ts') {
       const re3 = new RegExp(String.raw`text:\s*(${STR})`, 'g');

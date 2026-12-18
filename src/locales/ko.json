@@ -445,5 +445,10 @@
  "{unit} shot down": "{unit} 격추",
  "{unit} shot down by Meridian point defense": "{unit}, 메리디언 근접 방어에 격추",
  "Combat": "전투",
- "Leviathan": "리바이어선"
+ "Leviathan": "리바이어선",
+ "Bomber down!": "폭격기 격추!",
+ "Splash one heavy!": "중폭격기 하나 격추!",
+ "Splash one bandit!": "적기 하나 격추!",
+ "Fighter down!": "전투기 격추!",
+ "Got him!": "잡았다!"
 }

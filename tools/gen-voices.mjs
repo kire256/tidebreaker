@@ -18,7 +18,9 @@ fs.mkdirSync(clipsDir, { recursive: true });
 const CAST = {
   control: { names: ['Sarah', 'Alice', 'Matilda', 'Rachel', 'Charlotte'], settings: { stability: 0.55, similarity_boost: 0.75, style: 0.25 } },
   // pilot: eleven_v3 with delivery tags (the tags steer the performance and are not spoken)
-  pilot: { names: ['Chris', 'Will', 'Eric', 'Liam'], model: 'eleven_v3', settings: { stability: 0.5, similarity_boost: 0.75, style: 0.5 } },
+  // pilot: Kestrel is "Mike Mills - Natural Conversations" (public library voice, chosen by Erik), eleven_v4, s50 sim75.
+  // Most pilot clips are Erik's own takes in voice/clips; this only fills in new lines in the same voice.
+  pilot: { voiceId: 'sEvGe9OwdHzYMnAxOHZM', voiceName: 'Mike Mills - Natural Conversations', model: 'eleven_v4', settings: { stability: 0.5, similarity_boost: 0.75 } },
   enemy: { names: ['Callum', 'Clyde', 'Arnold', 'Harry', 'River'], settings: { stability: 0.5, similarity_boost: 0.8, style: 0.6 } },
   narrator: { names: ['Brian', 'Daniel', 'George', 'Adam'], settings: { stability: 0.6, similarity_boost: 0.75, style: 0.2 } },
   admiral: { names: ['Bill', 'George', 'Daniel', 'Brian'], settings: { stability: 0.65, similarity_boost: 0.75, style: 0.3 } },
@@ -29,6 +31,7 @@ if (!res.ok) { console.error('voices list failed', res.status, await res.text())
 const voices = (await res.json()).voices;
 const used = new Set();
 const pickVoice = (sp) => {
+  if (CAST[sp].voiceId) return { voice_id: CAST[sp].voiceId, name: CAST[sp].voiceName };
   for (const n of CAST[sp].names) {
     const v = voices.find((v) => v.name.toLowerCase().startsWith(n.toLowerCase()) && !used.has(v.voice_id));
     if (v) { used.add(v.voice_id); return v; }

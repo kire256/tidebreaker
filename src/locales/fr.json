@@ -445,5 +445,10 @@
  "{unit} shot down": "{unit} abattu",
  "{unit} shot down by Meridian point defense": "{unit} abattu par la défense rapprochée du Meridian",
  "Combat": "Combat",
- "Leviathan": "Leviathan"
+ "Leviathan": "Leviathan",
+ "Bomber down!": "Bombardier abattu !",
+ "Splash one heavy!": "Un lourd au tapis !",
+ "Splash one bandit!": "Un bandit de moins !",
+ "Fighter down!": "Chasseur abattu !",
+ "Got him!": "Je l'ai eu !"
 }

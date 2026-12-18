@@ -445,5 +445,10 @@
  "{unit} shot down": "{unit} 被击落",
  "{unit} shot down by Meridian point defense": "{unit} 被子午线号近防系统击落",
  "Combat": "战斗",
- "Leviathan": "利维坦"
+ "Leviathan": "利维坦",
+ "Bomber down!": "轰炸机被击落！",
+ "Splash one heavy!": "干掉一架重型机！",
+ "Splash one bandit!": "干掉一架敌机！",
+ "Fighter down!": "战斗机被击落！",
+ "Got him!": "打中了！"
 }

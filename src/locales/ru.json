@@ -445,5 +445,10 @@
  "{unit} shot down": "{unit}: сбит",
  "{unit} shot down by Meridian point defense": "{unit}: сбит обороной «Меридиана»",
  "Combat": "Бой",
- "Leviathan": "«Левиафан»"
+ "Leviathan": "«Левиафан»",
+ "Bomber down!": "Бомбардировщик сбит!",
+ "Splash one heavy!": "Минус один тяжёлый!",
+ "Splash one bandit!": "Минус один бандит!",
+ "Fighter down!": "Истребитель сбит!",
+ "Got him!": "Попал!"
 }
