@@ -48,6 +48,8 @@ export interface Settings {
   hudWidth: HudWidth;
   padGuide: boolean;
   tips: boolean;
+  /** which soundtrack plays: the recorded Mozart AI one or the original synth one */
+  soundtrack: 'mozart' | 'synth';
 }
 
 /** camera zoom levels cycled with C / Y */
@@ -148,8 +150,9 @@ export class Game {
   private staticBuilt = false;
 
   constructor(container: HTMLElement) {
-    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1, hudWidth: '21:9', padGuide: true, tips: true, zoomLevel: 1 }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
+    this.settings = Object.assign({ controls: 'classic', voices: true, music: 0.55, sfx: 0.8, voice: 1, shake: true, vibration: true, quality: 'auto', difficulty: 'veteran', camera: 'tactical', op: 1, hudWidth: '21:9', padGuide: true, tips: true, zoomLevel: 1, soundtrack: 'mozart' }, JSON.parse(store.get('tidebreaker.settings', '{}') || '{}'));
     this.settings.camera = 'tactical';
+    this.audio.recorded = this.settings.soundtrack !== 'synth';
     this.settings.zoomLevel = clamp(Math.round(this.settings.zoomLevel ?? 1), 0, ZOOMS.length - 1);
     this.zoom = this.zoomTarget = ZOOMS[this.settings.zoomLevel].z;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -266,6 +269,7 @@ export class Game {
     const s = this.settings;
     this.audio.musicVol = s.music; this.audio.setMusicVol(s.music);
     this.audio.setSfxVol(s.sfx); this.audio.setVoiceVol(s.voice);
+    this.audio.recorded = s.soundtrack !== 'synth'; this.audio.music?.setRecorded(this.audio.recorded);
     this.comms.voices = s.voices && s.voice > 0.001;
   }
   saveSettings() { store.set('tidebreaker.settings', JSON.stringify(this.settings)); }
