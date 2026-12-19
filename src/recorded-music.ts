@@ -20,18 +20,24 @@ const TRACKS: Record<T, Track> = {
   victory: { layers: { main: victoryUrl } },
   defeat: { layers: { main: defeatUrl } },
 };
-/** in-game layer levels per intensity (0 calm patrol, 1 contact, 2 heavy combat) */
+/** in-game layer levels per intensity (0 calm patrol, 1 contact, 2 heavy combat). The pad stem is ~8 dB louder
+ *  than the others, so drums and brass are boosted above 1 to be heard when they come in. */
 const GAME_MIX: Record<string, number>[] = [
-  { pad: 1, bass: 0.55, drums: 0, lead: 0 },
-  { pad: 1, bass: 1, drums: 0.8, lead: 0.3 },
-  { pad: 1, bass: 1, drums: 1, lead: 1 },
+  { pad: 0.85, bass: 0.5, drums: 0, lead: 0 },
+  { pad: 0.8, bass: 1, drums: 1.5, lead: 0 },
+  { pad: 0.9, bass: 1.15, drums: 1.8, lead: 2 },
 ];
+/** in-game low-pass cutoff per intensity: calm patrol sounds muffled and distant, combat opens up */
+const GAME_CUTOFF = [1100, 5000, 18000];
+/** in-game bus level per intensity */
+const GAME_LEVEL = [0.85, 0.95, 1];
 const XF = 0.12;      // loop crossfade, seconds
 const LEVEL = 0.62;   // recorded tracks are mastered loud; sit them under the sound effects
 
 interface Playing {
   theme: T;
   bus: GainNode;
+  filter: BiquadFilterNode;
   layers: Record<string, GainNode>;
   voices: { srcs: AudioBufferSourceNode[]; gains: GainNode[] }[];
   startT: number;     // context time at which timeline position `startPos` plays
@@ -56,8 +62,10 @@ export class RecordedMusic {
   failed = false;
   intensity = 0;
   private applied = -1;
+  private lastI = 0;
   private buffers: Record<string, AudioBuffer> = {};
   private cur: Playing | null = null;
+  private trim: GainNode | null = null;
   constructor(private a: Audio) {}
 
   async load() {
@@ -90,13 +98,19 @@ export class RecordedMusic {
     const bus = ctx.createGain();
     bus.gain.value = 0;
     bus.gain.setTargetAtTime(LEVEL, ctx.currentTime + 0.1, 0.6);
-    bus.connect(this.a.musicBus);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.Q.value = 0.8;
+    filter.frequency.value = theme === 'game' ? GAME_CUTOFF[Math.min(2, this.intensity)] : 20000;
+    const trim = ctx.createGain();
+    trim.gain.value = theme === 'game' ? GAME_LEVEL[Math.min(2, this.intensity)] : 1;
+    bus.connect(filter); filter.connect(trim); trim.connect(this.a.musicBus);
+    this.trim = trim;
     const layers: Record<string, GainNode> = {};
     for (const l of Object.keys(tr.layers)) { const g = ctx.createGain(); g.gain.value = this.level(theme, l); g.connect(bus); layers[l] = g; }
     const t0 = ctx.currentTime + 0.05;
-    this.cur = { theme, bus, layers, voices: [], startT: t0, startPos: 0, nextJump: tr.loop ? t0 + tr.loop[1] : Infinity, scheduled: false };
+    this.cur = { theme, bus, filter, layers, voices: [], startT: t0, startPos: 0, nextJump: tr.loop ? t0 + tr.loop[1] : Infinity, scheduled: false };
     this.startVoice(0, t0, false);
-    this.applied = this.intensity;
+    this.applied = this.intensity; this.lastI = Math.min(2, this.intensity);
   }
 
   private level(theme: T, layer: string) {
@@ -124,7 +138,13 @@ export class RecordedMusic {
     if (!ctx || !p) return;
     if (p.theme === 'game' && this.applied !== this.intensity) {
       this.applied = this.intensity;
-      for (const [l, g] of Object.entries(p.layers)) g.gain.setTargetAtTime(this.level('game', l), ctx.currentTime, 1.2);
+      const i = Math.min(2, this.intensity);
+      // rising: fast (about a beat); falling: slower, so the music settles after a fight
+      const tc = i > this.lastI ? 0.35 : 1.5;
+      this.lastI = i;
+      for (const [l, g] of Object.entries(p.layers)) g.gain.setTargetAtTime(this.level('game', l), ctx.currentTime, tc);
+      p.filter.frequency.setTargetAtTime(GAME_CUTOFF[i], ctx.currentTime, tc);
+      this.trim?.gain.setTargetAtTime(GAME_LEVEL[i], ctx.currentTime, tc);
     }
     // schedule the loop jump a little ahead: fade the playing voice out and a new one in at the loop start
     const loop = TRACKS[p.theme].loop;

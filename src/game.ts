@@ -21,7 +21,7 @@ import { Player, forwardPad, FORWARD_PAD } from './player';
 import { Ambient, villageSites } from './ambient';
 import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from './sim';
 import {
-  Entity, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
+  Entity, Gunner, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
 import { setNightLevel, makeFishingBoat, makeHelipad, makePerson, mat } from './models';
 import {
@@ -81,6 +81,8 @@ export class Game {
   particles: Particles;
   projRenderer: ProjectileRenderer;
   audio = new Audio();
+  /** seconds left of forced heavy-combat music after the player takes a hit */
+  musicHeat = 0;
   comms: Comms;
   input = new Input();
   hud: HUD;
@@ -976,11 +978,17 @@ export class Game {
       }
       // music intensity
       const p = this.player;
+      // threat: enemy units nearby, plus gun emplacements in range; taking hits keeps it hot for a few seconds
       let threat = 0;
-      for (const e of this.entities) if (e.alive && e.team === 'enemy' && !e.structure && e.distTo(p.x, p.z) < 320) threat++;
-      const intensity = this.sim.battleship?.alive ? 3 : threat > 3 ? 2 : threat > 0 || this.time > 30 ? 1 : 0;
+      for (const e of this.entities) if (e.alive && e.team === 'enemy' && (!e.structure || e instanceof Gunner) && e.distTo(p.x, p.z) < 320) threat++;
+      this.musicHeat = Math.max(0, this.musicHeat - dt);
+      const intensity = this.sim.battleship?.alive ? 3 : threat > 3 || this.musicHeat > 0 ? 2 : threat > 0 ? 1 : 0;
       if (intensity === 3) this.audio.music?.play('alarm');
-      else { this.audio.music?.play('game'); if (this.audio.music) this.audio.music.intensity = intensity; }
+      else {
+        this.audio.music?.play('game');
+        // the synth soundtrack keeps its old floor of "contact" after the first 30 s; the recorded one drops back to calm
+        if (this.audio.music) { this.audio.music.intensity = intensity; this.audio.music.cruise = this.time > 30; }
+      }
       this.audio.setRotor(p.state === 'dead' ? 0 : p.state === 'landed' ? 0.5 : 1, p.speed / 96);
       if (this.env.night > 0.6 && !(this as any)._nightAnnounced) { (this as any)._nightAnnounced = true; this.comms.ticker(t('Nightfall over the Reach — searchlight engaged'), 'info'); }
       if (this.env.night < 0.3) (this as any)._nightAnnounced = false;

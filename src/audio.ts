@@ -662,6 +662,8 @@ export function distVol(d: number, range = 900) { return clamp(1 - d / range, 0,
 class MusicDirector {
   theme: Theme = 'none';
   intensity = 0;
+  /** past the opening calm (synth soundtrack treats calm as contact then) */
+  cruise = false;
   private synth: Music;
   private rec: RecordedMusic | null = null;
   private loading = false;
@@ -695,7 +697,7 @@ class MusicDirector {
     this.route();
   }
   tick() {
-    this.synth.intensity = this.intensity;
+    this.synth.intensity = this.intensity === 0 && this.cruise ? 1 : this.intensity;
     if (this.rec) this.rec.intensity = this.intensity;
     if (this.usingRec) this.rec!.tick(); else this.synth.tick();
   }
