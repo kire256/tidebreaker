@@ -8,13 +8,16 @@
   "deck": 0.153,
   "deckY": 12.7
  },
- "foundry": {
-  "fit": "area"
+ "crane": {
+  "scale": 1.25
  },
  "fishingboat": {
   "yaw": -2.41,
   "deck": 0.314,
   "deckY": 1.5
+ },
+ "foundry": {
+  "fit": "area"
  },
  "freighter": {
   "yaw": -1.5708,
@@ -23,6 +26,14 @@
  },
  "friendlyjet": {
   "yaw": 0.797
+ },
+ "guardtower": {
+  "fit": "height"
+ },
+ "gunboat": {
+  "yaw": -1.5708,
+  "deck": 0.119,
+  "deckY": 2
  },
  "gunship": {
   "cut": {
@@ -37,25 +48,17 @@
   },
   "scale": 1.3
  },
- "gunboat": {
-  "yaw": -1.5708,
-  "deck": 0.119,
-  "deckY": 2
- },
  "hangar": {
   "fit": "area",
   "yaw": 1.5708
+ },
+ "house": {
+  "fit": "area"
  },
  "jet": {},
  "leviathan": {
   "deck": 0.113,
   "deckY": 8
- },
- "guardtower": {
-  "fit": "height"
- },
- "house": {
-  "fit": "area"
  },
  "lighthouse": {
   "fit": "height"
@@ -63,13 +66,13 @@
  "palm": {
   "fit": "height"
  },
+ "pine": {
+  "fit": "height"
+ },
  "radar": {
   "fit": "height"
  },
  "sam": {},
  "tank": {},
- "truck": {},
- "pine": {
-  "fit": "height"
- }
+ "truck": {}
 }
