@@ -3,7 +3,8 @@ name: Windows build
 # Builds the Windows desktop app on every push to main, in two editions:
 #   full - the complete game (Steam full game, or a plain installer)
 #   demo - the free Steam demo (Operation 1, with a link to the full game)
-# Each edition gives an installer, a portable .exe and a "steam" folder zip to upload as a Steam depot.
+# Each edition gives an installer, a portable .exe and a "steam" folder zip to upload as a Steam depot,
+# each as its own artifact (tidebreaker-windows-<edition>-installer / -portable / -steam-depot).
 # Steam app ids come from repository variables STEAM_APP_ID and STEAM_DEMO_APP_ID (optional; without
 # them the builds simply run without Steam). Download everything from the run's "Artifacts" section.
 on:
@@ -46,10 +47,27 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path desktop/release/win-unpacked/* -DestinationPath desktop/release/Tidebreaker-${{ matrix.edition }}-steam-depot.zip
 
-      - uses: actions/upload-artifact@v4
+      # One artifact per download, so nobody has to fetch all three copies of the game at once.
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
         with:
-          name: tidebreaker-windows-${{ matrix.edition }}
-          path: |
-            desktop/release/*.exe
-            desktop/release/*-steam-depot.zip
+          name: tidebreaker-windows-${{ matrix.edition }}-installer
+          path: desktop/release/*-Setup-*.exe
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload the portable exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: tidebreaker-windows-${{ matrix.edition }}-portable
+          path: desktop/release/*-Portable-*.exe
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload the Steam depot
+        uses: actions/upload-artifact@v4
+        with:
+          name: tidebreaker-windows-${{ matrix.edition }}-steam-depot
+          path: desktop/release/*-steam-depot.zip
+          compression-level: 0
           if-no-files-found: error
