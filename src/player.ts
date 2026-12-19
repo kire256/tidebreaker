@@ -33,6 +33,8 @@ export class Player {
   invuln = 0;
   roll = 0; pitch = 0;
   crashT = 0;
+  /** travel direction while going down: the pilot can still nudge it, the airframe itself spins */
+  crashDir = 0; crashSpeed = 0;
   rearmT = 0;
   autoTarget: THREE.Vector2 | null = null;
   /** the pad being landed on or sat on */
@@ -122,7 +124,7 @@ export class Player {
     ud.rotor.rotation.y += dt * rotorSpeed;
     ud.tail.rotation.x += dt * rotorSpeed * 1.5;
 
-    if (this.state === 'crashing') { this.updateCrash(dt); return; }
+    if (this.state === 'crashing') { this.updateCrash(dt, inp); return; }
     if (this.state === 'dead') return;
 
     let thrust = 0, turn = 0, wantFire = false, wantBomb = false, wantFlare = false;
@@ -343,28 +345,68 @@ export class Player {
     this.g.rumble(1, 450);
     this.state = 'crashing';
     this.crashT = 0;
+    // keep the momentum: the pilot gets a few seconds of sluggish steering to pick where the wreck comes down
+    this.crashDir = this.speed > 5 ? Math.atan2(this.vx, this.vz) : this.heading;
+    this.crashSpeed = clamp(this.speed, 30, 75);
     this.g.comms.say('pilot', ["Mayday, mayday! Kestrel's going down!", "I'm going down. Mayday!"], 2);
     this.g.particles.explosion(this.x, this.alt, this.z, 0.8);
     this.g.audio.explosion(1, 1);
   }
 
-  private updateCrash(dt: number) {
+  /** limited control while going down: turn slowly, ease the speed up or down a little; no guns, no bombs */
+  private crashSteer(dt: number, inp: Input | null) {
+    if (!inp || this.g.state !== 'playing') return;
+    const g = this.g, rate = 1.3; // rad/s, about half of normal
+    const classic = g.settings.controls === 'classic' && !inp.stickMode;
+    let push = 0;
+    if (classic) {
+      this.crashDir += clamp(inp.turn, -1, 1) * rate * dt;
+      push = clamp(inp.thrust, -1, 1);
+    } else {
+      const [mx, mz] = g.screenToWorld(clamp(inp.moveX, -1, 1), clamp(inp.moveZ, -1, 1));
+      const m = Math.hypot(mx, mz);
+      if (m > 0.15) {
+        const want = Math.atan2(mx, mz);
+        this.crashDir = turnToward(this.crashDir, want, rate * dt);
+        // stick along the travel direction speeds up, against it slows down
+        push = Math.cos(wrapAngle(want - this.crashDir)) * Math.min(1, m);
+      }
+    }
+    this.crashSpeed = clamp(this.crashSpeed + push * 22 * dt, 22, 80);
+  }
+
+  private updateCrash(dt: number, inp: Input | null) {
+    const g = this.g;
     this.crashT += dt;
-    const ground = Math.max(0, heightAt(this.x, this.z));
-    this.alt -= dt * (10 + this.crashT * 20);
-    this.x += this.vx * dt * 0.5; this.z += this.vz * dt * 0.5;
-    this.heading += dt * 8;
+    this.crashSteer(dt, inp);
+    // wobble: the damaged airframe fights the pilot
+    this.crashDir += Math.sin(this.crashT * 5.3) * 0.35 * dt;
+    // about 3 s from cruise height to the sea
+    this.alt -= dt * (4 + this.crashT * 3.6);
+    this.vx = Math.sin(this.crashDir) * this.crashSpeed; this.vz = Math.cos(this.crashDir) * this.crashSpeed;
+    this.x += this.vx * dt; this.z += this.vz * dt;
+    const wx = wrapCoord(this.x), wz = wrapCoord(this.z);
+    if (wx !== this.x || wz !== this.z) { g.onPlayerWrap(wx - this.x, wz - this.z); this.x = wx; this.z = wz; }
+    // the airframe spins slowly (lost tail rotor) while the wreck travels where the pilot points it
+    this.heading += dt * (2.2 + this.crashT * 0.8);
     this.obj.position.set(this.x, this.alt, this.z);
     this.obj.rotation.set(0, this.heading, 0);
-    this.obj.userData.body.rotation.z += dt * 1.5;
-    if (Math.random() < dt * 40) this.g.particles.smokePuff(this.x, this.alt, this.z, 2, 0.95, 2, 2);
-    if (Math.random() < dt * 30) this.g.particles.fire(this.x, this.alt, this.z, 1.5);
-    if (this.alt <= ground + 1) {
+    this.obj.userData.body.rotation.z = Math.sin(this.crashT * 3) * 0.35;
+    this.obj.userData.body.rotation.x = Math.min(0.5, this.crashT * 0.18);
+    if (Math.random() < dt * 40) g.particles.smokePuff(this.x, this.alt, this.z, 2, 0.95, 2, 2);
+    if (Math.random() < dt * 30) g.particles.fire(this.x, this.alt, this.z, 1.5);
+    const ground = Math.max(0, heightAt(this.x, this.z));
+    // ship decks stop the fall too, so a wreck can be put onto a gunboat or the Leviathan
+    const deck = this.alt < 12 && g.entities.some((e) => e.alive && e.ship && e.team === 'enemy' && e.hitTest(this.x, this.z, 2));
+    if (this.alt <= ground + 1 || deck) {
       this.state = 'dead';
       this.obj.visible = false;
-      this.g.particles.explosion(this.x, ground + 1, this.z, 1.6, ground <= 0);
+      this.obj.userData.body.rotation.set(0, 0, 0);
+      const y = deck ? this.alt : ground + 1;
+      this.g.particles.explosion(this.x, y, this.z, 1.6, ground <= 0 && !deck);
       this.g.audio.explosion(1.6, 1);
       this.g.shake(1);
+      g.crashImpact(this.x, y, this.z);
       this.g.onPlayerDied();
     }
   }

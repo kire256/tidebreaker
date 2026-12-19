@@ -456,5 +456,8 @@
  "{unit} Mk II": "{unit} Mk II",
  "{unit} Mk III": "{unit} Mk III",
  "{unit} shot down": "{unit} を撃墜",
- "{unit} shot down by Meridian point defense": "{unit} をメリディアンの近接防御が撃墜"
+ "{unit} shot down by Meridian point defense": "{unit} をメリディアンの近接防御が撃墜",
+ "Kestrel went down fighting — {n} targets destroyed in the crash": "ケストレル、最後まで戦った — 墜落で目標 {n} 個を破壊",
+ "Kestrel went down fighting — the wreck hit enemy targets": "ケストレル、最後まで戦った — 残骸が敵目標に命中",
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "墜落中だが、まだ少しだけ操縦できる。残骸を敵目標に向けて道連れにしよう。"
 }

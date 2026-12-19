@@ -456,5 +456,8 @@
  "{unit} Mk II": "{unit} Mk II",
  "{unit} Mk III": "{unit} Mk III",
  "{unit} shot down": "{unit} abgeschossen",
- "{unit} shot down by Meridian point defense": "{unit} von der Nahbereichsabwehr der Meridian abgeschossen"
+ "{unit} shot down by Meridian point defense": "{unit} von der Nahbereichsabwehr der Meridian abgeschossen",
+ "Kestrel went down fighting — {n} targets destroyed in the crash": "Kestrel ging kämpfend unter — {n} Ziele beim Absturz zerstört",
+ "Kestrel went down fighting — the wreck hit enemy targets": "Kestrel ging kämpfend unter — das Wrack traf feindliche Ziele",
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "Du stürzt ab, kannst aber noch ein wenig lenken. Steuere das Wrack auf ein feindliches Ziel, um es mitzunehmen."
 }
