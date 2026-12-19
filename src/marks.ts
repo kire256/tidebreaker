@@ -3,7 +3,7 @@
 // adding a marker over it:
 //   - livery: every visible material is repainted (Mk II desert sand, Mk III dark crimson with a glow)
 //   - size: Mk II is 12% larger, Mk III 25% larger
-//   - rank chevrons painted on the roof, pointing at the nose (two gold for Mk II, three red for Mk III)
+//   - a rank badge floating just above the unit on screen (two gold chevrons for Mk II, three red for Mk III)
 //   - Mk III only: pulsing red warning lights and a slow red pulse through the paint
 // Works on whatever meshes are visible, so it never needs per-model tuning.
 import * as THREE from 'three';
@@ -17,27 +17,29 @@ const LOOKS: Record<number, Look> = {
 };
 
 type Lit = THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
-const chevronGeo = new Map<string, THREE.ShapeGeometry>();
-/** a flat V pointing +z, 1 unit wide, in the x/z plane */
-function chevron(w: number, thick: number) {
-  const key = w.toFixed(2) + '|' + thick.toFixed(2);
-  let g = chevronGeo.get(key);
-  if (!g) {
-    const h = w * 0.45, s = new THREE.Shape();
-    s.moveTo(-w / 2, 0); s.lineTo(0, h); s.lineTo(w / 2, 0);
-    s.lineTo(w / 2, -thick); s.lineTo(0, h - thick * 1.35); s.lineTo(-w / 2, -thick); s.closePath();
-    g = new THREE.ShapeGeometry(s);
-    g.rotateX(-Math.PI / 2); // lie flat facing up...
-    g.rotateY(Math.PI); // ...with the point towards the nose (+z)
-    chevronGeo.set(key, g);
+
+/** rank badge texture: `count` stacked chevrons pointing up, with a dark outline so they read on any ground */
+const badgeTex = new Map<number, THREE.CanvasTexture>();
+function badge(m: number, look: Look) {
+  let t = badgeTex.get(m);
+  if (t) return t;
+  const W = 128, H = 128, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!;
+  const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+  const n = look.count, step = 30, y0 = H / 2 - ((n - 1) * step) / 2 - 14;
+  c.lineJoin = 'miter'; c.lineCap = 'butt';
+  for (const [col, wdt] of [[hex(look.edge), 26], [hex(look.chevron), 15]] as const) {
+    c.strokeStyle = col; c.lineWidth = wdt;
+    for (let i = 0; i < n; i++) {
+      const y = y0 + i * step;
+      c.beginPath(); c.moveTo(18, y + 30); c.lineTo(W / 2, y); c.lineTo(W - 18, y + 30); c.stroke();
+    }
   }
-  return g;
-}
-const basicCache = new Map<number, THREE.MeshBasicMaterial>();
-function basic(c: number) {
-  let m = basicCache.get(c);
-  if (!m) { m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); basicCache.set(c, m); }
-  return m;
+  t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  badgeTex.set(m, t);
+  return t;
 }
 
 const visible = (o: THREE.Object3D) => (o.layers.mask & (1 << HIDDEN_LAYER)) === 0 && o.layers.mask !== 0;
@@ -94,27 +96,39 @@ export function dressMark(obj: THREE.Object3D, m: number) {
   ud.markPainted = painted;
   if (box.isEmpty()) return;
 
-  // rank chevrons on the roof, in the unit's own (unscaled) space
+  // rank badge: chevrons floating just above the unit on screen, always facing the camera and never hidden
+  // by the unit, trees or hills. Re-placed every frame along the camera's screen-up direction.
   const deco = new THREE.Group();
   deco.name = 'mark';
   const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-  const w = Math.min(size.x, size.z) * 0.55, thick = w * 0.16, gap = thick * 1.25;
   const top = box.max.y + 0.12;
-  const zc = c.z - ((look.count - 1) * (thick + gap)) / 2;
-  for (let i = 0; i < look.count; i++) {
-    const z = zc + i * (thick + gap);
-    const edge = new THREE.Mesh(chevron(w + thick * 0.7, thick * 1.7), basic(look.edge));
-    edge.position.set(c.x, top, z - thick * 0.35);
-    const fill = new THREE.Mesh(chevron(w, thick), basic(look.chevron));
-    fill.position.set(c.x, top + 0.05, z);
-    edge.renderOrder = 1; fill.renderOrder = 2;
-    deco.add(edge, fill);
-  }
+  const span = Math.max(size.x, size.z);
+  const bs = THREE.MathUtils.clamp(span * 0.7, 5.5, 10); // world size of the badge
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge(m, look), depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false }));
+  sprite.name = 'mark-badge';
+  sprite.renderOrder = 1000;
+  sprite.layers.set(1); // drawn in game.ts's water pass (layer 1), after the water, so the sea never tints it
+  sprite.frustumCulled = false;
+  const anchor = new THREE.Vector3(c.x, c.y, c.z), up = new THREE.Vector3(), upL = new THREE.Vector3(), wp = new THREE.Vector3(), ws = new THREE.Vector3(), wq = new THREE.Quaternion();
+  sprite.onBeforeRender = (_r, _s, cam) => {
+    // world position: from the unit's centre, up the screen past the unit's edge in that direction, plus half the badge
+    obj.getWorldScale(ws);
+    obj.getWorldQuaternion(wq);
+    wp.copy(anchor).applyMatrix4(obj.matrixWorld);
+    up.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    upL.copy(up).applyQuaternion(wq.invert());
+    const reach = Math.abs(upL.x) * size.x / 2 + Math.abs(upL.y) * size.y / 2 + Math.abs(upL.z) * size.z / 2;
+    wp.addScaledVector(up, (reach + bs * 0.5 + 0.8) * ws.x);
+    sprite.position.copy(obj.worldToLocal(wp));
+    sprite.scale.setScalar(bs);
+    sprite.updateMatrixWorld();
+  };
+  deco.add(sprite);
 
   if (m >= 3) {
     // warning lights on the front corners, and a slow red pulse through the paint
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, depthWrite: false });
-    const lampGeo = new THREE.SphereGeometry(Math.max(0.45, w * 0.09), 8, 6);
+    const lampGeo = new THREE.SphereGeometry(Math.max(0.45, Math.min(size.x, size.z) * 0.05), 8, 6);
     const lamps: THREE.Mesh[] = [];
     for (const sx of [-1, 1]) {
       const l = new THREE.Mesh(lampGeo, lampMat);
