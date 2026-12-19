@@ -39,6 +39,10 @@ export class Comms {
   private subtitleTimer = 0;
   private clipCache = new Map<string, AudioBuffer>();
   private currentSrc: AudioBufferSourceNode | null = null;
+  /** bumps on every new line and on stopAll, so late callbacks from an old line are ignored */
+  private seq = 0;
+  /** pending start of the next queued line (the short gap between transmissions) */
+  private gapTimer: ReturnType<typeof setTimeout> | null = null;
   get hasClips() { return Object.keys(VOICE_CLIPS).length > 0; }
   constructor(private audio: Audio) {
     this.subtitleEl = document.getElementById('subtitle')!;
@@ -72,11 +76,19 @@ export class Comms {
     if (prio === 0 && (this.speaking || this.queue.length)) return;
     if (prio >= 2) { this.queue = this.queue.filter((l) => l.prio >= 2); this.queue.unshift({ speaker, text: t, prio }); }
     else { if (this.queue.length > 3) this.queue = this.queue.filter((l) => l.prio > 0).slice(-2); this.queue.push({ speaker, text: t, prio }); }
-    if (!this.speaking) this.next();
+    if (!this.speaking && !this.gapTimer) this.next();
+  }
+
+  /** hard guarantee that nothing else is audible before a new line starts */
+  private silenceCurrent() {
+    if (this.speechOk && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+    if (this.currentSrc) { try { this.currentSrc.onended = null; this.currentSrc.stop(); } catch { /* already stopped */ } this.currentSrc = null; }
   }
 
   stopAll() {
     this.queue = [];
+    this.seq++;
+    if (this.gapTimer) { clearTimeout(this.gapTimer); this.gapTimer = null; }
     if (this.speechOk) speechSynthesis.cancel();
     if (this.currentSrc) { try { this.currentSrc.onended = null; this.currentSrc.stop(); } catch { /* already stopped */ } this.currentSrc = null; }
     this.speaking = false;
@@ -85,8 +97,11 @@ export class Comms {
   }
 
   private next() {
+    if (this.gapTimer) { clearTimeout(this.gapTimer); this.gapTimer = null; }
     const line = this.queue.shift();
     if (!line) { this.speaking = false; this.audio.setDuck(false); return; }
+    this.silenceCurrent();
+    const seq = ++this.seq;
     this.speaking = true;
     const sp = SPEAKERS[line.speaker];
     this.subtitleEl.innerHTML = `<b style="color:${sp.color}">${t(sp.name)}:</b> ${t(line.text)}`;
@@ -94,15 +109,15 @@ export class Comms {
     if (line.speaker !== 'narrator') this.audio.radioClick();
     const fallbackDur = 1.2 + line.text.length * 0.065;
     const done = () => {
-      if (!this.speaking) return;
+      if (seq !== this.seq || !this.speaking) return; // a stale callback from a line that was cut off
       this.speaking = false;
       this.subtitleTimer = 1.2;
-      setTimeout(() => this.next(), 250);
+      this.gapTimer = setTimeout(() => { this.gapTimer = null; this.next(); }, 250);
     };
     const clip = VOICE_CLIPS[lineId(line.speaker, line.text)];
     if (this.voices && clip && this.audio.ctx) {
       this.audio.setDuck(true);
-      this.playClip(lineId(line.speaker, line.text), clip, line.speaker, done).catch(() => setTimeout(done, fallbackDur * 1000));
+      this.playClip(lineId(line.speaker, line.text), clip, line.speaker, seq, done).catch(() => setTimeout(done, fallbackDur * 1000));
     } else if (this.voices && this.speechOk) {
       this.audio.setDuck(true);
       const u = new SpeechSynthesisUtterance(line.text);
@@ -112,8 +127,11 @@ export class Comms {
       let finished = false;
       const fin = () => { if (!finished) { finished = true; done(); } };
       u.onend = fin; u.onerror = fin;
-      // safety in case the engine never fires onend
-      setTimeout(fin, (fallbackDur + 4) * 1000);
+      // safety in case the engine never fires onend: cut the utterance so it can't talk over the next line
+      setTimeout(() => {
+        if (finished || seq !== this.seq) return;
+        speechSynthesis.cancel(); fin();
+      }, (fallbackDur + 4) * 1000);
       speechSynthesis.speak(u);
     } else {
       setTimeout(done, fallbackDur * 1000);
@@ -121,7 +139,7 @@ export class Comms {
   }
 
   /** play a pre-recorded ElevenLabs clip; radio chatter goes through a band-limited "radio" chain */
-  private async playClip(id: string, b64: string, speaker: Speaker, done: () => void) {
+  private async playClip(id: string, b64: string, speaker: Speaker, seq: number, done: () => void) {
     const ctx = this.audio.ctx!;
     let buf = this.clipCache.get(id);
     if (!buf) {
@@ -131,7 +149,8 @@ export class Comms {
       buf = await ctx.decodeAudioData(bytes.buffer);
       this.clipCache.set(id, buf);
     }
-    if (!this.speaking) return;
+    if (!this.speaking || seq !== this.seq) return; // cut off (or replaced) while decoding
+    this.silenceCurrent();
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const out = ctx.createGain();
