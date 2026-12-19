@@ -2,6 +2,7 @@ import { t } from './i18n';
 import * as THREE from 'three';
 import type { Game } from './game';
 import * as M from './models';
+import { dressMark } from './marks';
 import { heightAt, findLandSpot, addFootprint, findSeaPath, CARRIER_POS, DECK_Y, Island, ALT, wrapAngleTo, wrapDist, wrapCoord, wrapDelta, LANE_X, CARRIER_START_Z, CARRIER_SPEED } from './world';
 import { angleTo, clamp, dist, rand, turnToward, wrapAngle, lerp, pick } from './util';
 
@@ -308,7 +309,7 @@ export class Factory extends Entity {
 
 // ----------------------------------------------------------------------------
 // Vehicle marks: foundries left standing research better kit. Mk II and Mk III units are tougher,
-// faster and hit harder, and carry a coloured stripe (yellow Mk II, red Mk III).
+// faster and hit harder, and look the part: new livery, bigger, rank chevrons (marks.ts).
 
 export const MARK = [
   { hp: 1, dmg: 1, rate: 1, speed: 1, range: 1, score: 1, name: '' },
@@ -316,7 +317,6 @@ export const MARK = [
   { hp: 1.45, dmg: 1.3, rate: 0.85, speed: 1.15, range: 1.1, score: 1.3, name: ' Mk II' },
   { hp: 1.9, dmg: 1.6, rate: 0.7, speed: 1.3, range: 1.2, score: 1.6, name: ' Mk III' },
 ];
-const MARK_COLOR = [0, 0, 0xf1c40f, 0xe03a2a];
 /** raise an entity to a mark: scales stats from its Mk I values and adds the stripe */
 export function applyMark(e: Entity & { mark?: number; base?: Record<string, number>; dmgMul?: number; speed?: number; range?: number; rate?: number }, m: number) {
   m = Math.max(1, Math.min(3, m));
@@ -332,13 +332,9 @@ export function applyMark(e: Entity & { mark?: number; base?: Record<string, num
   if (e.range !== undefined) e.range = b.range * k.range;
   if (e.rate !== undefined) e.rate = b.rate * k.rate;
   e.label = (e as any).baseLabel + k.name;
-  // stripe: a coloured band on the turret (or the hull)
-  const host: THREE.Object3D = e.obj.userData.turret ?? e.obj;
-  host.getObjectByName('mark')?.removeFromParent();
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(e.radius * 0.55, 0.5, e.radius * 0.55), M.mat(MARK_COLOR[m], { emissive: MARK_COLOR[m] }));
-  stripe.name = 'mark';
-  stripe.position.y = e.kind === 'jet' ? 1.6 : 3.4;
-  host.add(stripe);
+  // the new look: livery, size, rank chevrons (and lights on Mk III); see marks.ts
+  dressMark(e.obj, m);
+  if (e.obj.parent) e.g.particles.sparks(e.x, e.y + 4, e.z, 14); // upgraded in the field
 }
 
 export abstract class Gunner extends Entity {
