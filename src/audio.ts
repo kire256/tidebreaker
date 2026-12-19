@@ -1,7 +1,9 @@
-// Fully synthesized audio: sound effects + an adaptive, procedurally sequenced soundtrack.
-// All music below is original, composed in code.
+// Synthesized sound effects, plus two soundtracks the player picks in Options: the recorded Mozart AI
+// soundtrack (recorded-music.ts) and the original adaptive synth soundtrack below, composed in code.
+// The synth soundtrack also covers the recorded one until it is decoded, or if it fails.
 
 import { clamp } from './util';
+import { RecordedMusic } from './recorded-music';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -21,7 +23,9 @@ export class Audio {
   musicVol = 0.55;
   sfxVol = 0.8;
   muted = false;
-  music: Music | null = null;
+  music: MusicDirector | null = null;
+  /** play the recorded soundtrack (true) or the synth one (false); set before init, or via music.setRecorded */
+  recorded = true;
   duck = 1;
 
   init() {
@@ -42,7 +46,7 @@ export class Audio {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.music = new Music(this);
+    this.music = new MusicDirector(this, this.recorded);
   }
 
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -653,3 +657,48 @@ class Music {
 }
 
 export function distVol(d: number, range = 900) { return clamp(1 - d / range, 0, 1) ** 1.5; }
+
+/** Routes themes to the recorded soundtrack once it is decoded (when chosen), otherwise to the synth soundtrack. */
+class MusicDirector {
+  theme: Theme = 'none';
+  intensity = 0;
+  /** past the opening calm (synth soundtrack treats calm as contact then) */
+  cruise = false;
+  private synth: Music;
+  private rec: RecordedMusic | null = null;
+  private loading = false;
+  constructor(private a: Audio, private want: boolean) {
+    this.synth = new Music(a);
+    if (want) this.load();
+  }
+  private load() {
+    if (this.rec || this.loading) return;
+    this.loading = true;
+    const rec = new RecordedMusic(this.a);
+    rec.load().then(() => { this.rec = rec; this.route(); });
+  }
+  private get usingRec() { return this.want && !!this.rec?.ready; }
+  private route() {
+    if (this.usingRec) { this.synth.play('none'); this.rec!.play(this.theme); }
+    else { this.rec?.play('none'); this.synth.play(this.theme); }
+  }
+  /** switch soundtracks live (from Options) */
+  setRecorded(on: boolean) {
+    if (on === this.want) return;
+    this.want = on;
+    if (on) this.load();
+    // restart the current theme on the chosen soundtrack
+    this.synth.play('none'); this.rec?.play('none');
+    this.route();
+  }
+  play(theme: Theme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    this.route();
+  }
+  tick() {
+    this.synth.intensity = this.intensity === 0 && this.cruise ? 1 : this.intensity;
+    if (this.rec) this.rec.intensity = this.intensity;
+    if (this.usingRec) this.rec!.tick(); else this.synth.tick();
+  }
+}

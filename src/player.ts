@@ -330,6 +330,7 @@ export class Player {
     this.hp -= amount * this.g.diff.enemyDmg;
     this.g.audio.hitPlayer();
     this.g.hud.hurt();
+    this.g.musicHeat = 6;
     this.g.shake(0.4);
     this.g.rumble(0.35 + amount / 40, 120);
     this.g.particles.sparks(this.x, this.alt, this.z, 4);

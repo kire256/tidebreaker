@@ -33,6 +33,7 @@ function syncMenu() {
   ($('opt-padguide') as HTMLInputElement).checked = game.settings.padGuide;
   ($('opt-tips') as HTMLInputElement).checked = game.settings.tips;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
+  ($('opt-soundtrack') as HTMLSelectElement).value = game.settings.soundtrack;
   ($('opt-models') as HTMLSelectElement).value = modelSet();
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
@@ -159,6 +160,7 @@ $('opt-tips').addEventListener('change', (e) => { game.settings.tips = (e.target
 $('btn-reset-tips').addEventListener('click', () => { game.tips.reset(); const b = $('btn-reset-tips'); b.textContent = t('TIPS RESET'); setTimeout(() => { b.textContent = t('SHOW TIPS AGAIN'); }, 1500); });
 $('opt-padguide').addEventListener('change', (e) => { game.settings.padGuide = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 $('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
+$('opt-soundtrack').addEventListener('change', (e) => { game.settings.soundtrack = (e.target as HTMLSelectElement).value as any; game.applyAudioSettings(); game.saveSettings(); });
 if (!ludoAvailable) $('opt-models').closest('label')!.remove();
 $('opt-models')?.addEventListener('change', (e) => {
   // swapping model sets rebuilds the world, so reload (dropping any ?models= override)
