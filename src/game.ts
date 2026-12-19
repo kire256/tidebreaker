@@ -251,9 +251,25 @@ export class Game {
   }
   private updateBombRing() {
     const p = this.player, ring = this.bombRing;
-    const show = this.state === 'playing' && p.state === 'flying' && p.bombs > 0;
+    const crashing = this.state === 'playing' && p.state === 'crashing';
+    const show = (this.state === 'playing' && p.state === 'flying' && p.bombs > 0) || crashing;
     ring.visible = show;
     if (!show) return;
+    if (crashing) {
+      // going down: mark where the wreck will hit at its current heading and speed
+      let lx = p.x, lz = p.z, alt = p.alt, ct = p.crashT, gy = Math.max(0, heightAt(lx, lz));
+      for (let i = 0; i < 60 && alt > gy + 1; i++) {
+        const st = 0.05; alt -= st * (4 + ct * 3.6); ct += st;
+        lx = wrapCoord(lx + p.vx * st); lz = wrapCoord(lz + p.vz * st); gy = Math.max(0, heightAt(lx, lz));
+      }
+      ring.position.set(lx, gy < 0.5 ? 4 : gy + 1.2, lz);
+      const hit = this.entities.some((e) => e.alive && e.team === 'enemy' && !e.air && e.hitTest(lx, lz, 10));
+      const m = ring.material as THREE.MeshBasicMaterial;
+      m.color.set(hit ? 0xff3030 : 0xff7a30);
+      m.opacity = 0.6 + Math.sin(this.clock * 18) * 0.25;
+      ring.scale.setScalar(1.8 + Math.sin(this.clock * 18) * 0.1);
+      return;
+    }
     // bomb: starts at alt-3 with vy -2, gravity 70, keeps 70% of the gunship's ground speed
     let gy = Math.max(0, heightAt(p.x, p.z)), lx = p.x, lz = p.z;
     for (let i = 0; i < 2; i++) {
@@ -447,6 +463,22 @@ export class Game {
       if (e.hitTest(x, z, radius * 0.5)) e.damage(dmg, 'bomb', byPlayer);
       else if (e.hitTest(x, z, radius)) e.damage(dmg * 0.45, 'blast', byPlayer);
     }
+  }
+
+  /** the wrecked gunship hits the ground: a heavy blast that hurts whatever the pilot steered it into */
+  crashImpact(x: number, y: number, z: number) {
+    if (this.state !== 'playing') return;
+    const r = 30, near = this.entities.filter((e) => e.alive && !e.air && e.team === 'enemy' && e.hitTest(x, z, r));
+    for (const e of this.entities) {
+      if (e.kind === 'compound' || !e.alive || e.air || e.team === 'friend') continue;
+      if (e.hitTest(x, z, r * 0.5)) e.damage(90, 'bomb', true);
+      else if (e.hitTest(x, z, r)) e.damage(40, 'blast', true);
+    }
+    this.ambient.scare(x, z, 90);
+    this.lastBlast = new THREE.Vector2(x, z);
+    const killed = near.filter((e) => !e.alive).length;
+    if (killed > 0) this.comms.ticker(t('Kestrel went down fighting — {n} targets destroyed in the crash', { n: killed }), 'good');
+    else if (near.length > 0) this.comms.ticker(t('Kestrel went down fighting — the wreck hit enemy targets'), 'good');
   }
 
   /** pop a flare salvo behind the gunship; most missiles in range break lock and chase a flare */

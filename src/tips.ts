@@ -74,6 +74,14 @@ export class Tips {
     const active = g.state === 'playing' && !document.body.classList.contains('cinematic');
     if (!active || !g.settings.tips) { if (this.showT > 0) this.hide(); return; }
     if (g.player.state === 'flying') this.airborne += dt;
+    // going down: this one can't wait for a quiet moment, it only helps during the next three seconds
+    if (g.player.state === 'crashing' && !this.seen.has('crash')) {
+      this.seen.add('crash'); store.set(KEY, JSON.stringify([...this.seen]));
+      this.el.innerHTML = `<b>${t('TIP')}</b><span>${t('You\'re going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.')}</span>`;
+      this.el.classList.add('show');
+      this.showT = 4; this.gapT = GAP;
+      return;
+    }
     if (this.showT > 0) { this.showT -= dt; if (this.showT <= 0) this.hide(); return; }
     if ((this.gapT -= dt) > 0 || (this.checkT -= dt) > 0) return;
     this.checkT = 0.4;
