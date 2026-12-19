@@ -201,6 +201,7 @@ export class Game {
     this.env.hemi.layers.enable(1);
     this.scene.add(this.water.mesh);
     this.particles = new Particles(this.scene);
+    this.particles.setCamera(this.camera);
     this.projRenderer = new ProjectileRenderer(this.scene);
     this.comms = new Comms(this.audio);
     this.comms.voices = this.settings.voices;
