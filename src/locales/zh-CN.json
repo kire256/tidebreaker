@@ -450,5 +450,8 @@
  "Splash one heavy!": "干掉一架重型机！",
  "Splash one bandit!": "干掉一架敌机！",
  "Fighter down!": "战斗机被击落！",
- "Got him!": "打中了！"
+ "Got him!": "打中了！",
+ "Models": "模型",
+ "Classic (hand-built)": "经典（手工制作）",
+ "Ludo (generated, preview)": "Ludo（生成，预览）"
 }

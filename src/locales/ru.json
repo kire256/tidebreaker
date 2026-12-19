@@ -450,5 +450,8 @@
  "Splash one heavy!": "Минус один тяжёлый!",
  "Splash one bandit!": "Минус один бандит!",
  "Fighter down!": "Истребитель сбит!",
- "Got him!": "Попал!"
+ "Got him!": "Попал!",
+ "Models": "Модели",
+ "Classic (hand-built)": "Классические (ручные)",
+ "Ludo (generated, preview)": "Ludo (сгенерированные, предпросмотр)"
 }

@@ -450,5 +450,8 @@
  "Splash one heavy!": "중폭격기 하나 격추!",
  "Splash one bandit!": "적기 하나 격추!",
  "Fighter down!": "전투기 격추!",
- "Got him!": "잡았다!"
+ "Got him!": "잡았다!",
+ "Models": "모델",
+ "Classic (hand-built)": "클래식 (수작업)",
+ "Ludo (generated, preview)": "Ludo (생성, 미리보기)"
 }

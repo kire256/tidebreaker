@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Game } from './game';
 import * as M from './models';
+import { isSkinHidden } from './ludo-models';
 import { ISLANDS, heightAt, findLandSpot, Island, addFootprint, footprintFree } from './world';
 import { rand, dist, angleTo, turnToward, pick } from './util';
 
@@ -12,11 +13,21 @@ export function bakeStatic(root: THREE.Object3D): THREE.Group {
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    if (!m.isMesh || isSkinHidden(m)) return;
+    const geo = m.geometry.clone();
+    // quantized (Ludo) models store int16 positions/normals; widen to float before baking world positions in
+    for (const k of Object.keys(geo.attributes)) {
+      const a = geo.getAttribute(k) as THREE.BufferAttribute;
+      if (a.array instanceof Float32Array && !a.normalized) continue;
+      const f = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c);
+      geo.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+    }
+    geo.applyMatrix4(m.matrixWorld);
     const g2 = geo.index ? geo.toNonIndexed() : geo;
-    for (const k of Object.keys(g2.attributes)) if (k !== 'position' && k !== 'normal') g2.deleteAttribute(k);
     const mat = m.material as THREE.Material;
+    const keepUv = !!(mat as THREE.MeshLambertMaterial).map;
+    for (const k of Object.keys(g2.attributes)) if (k !== 'position' && k !== 'normal' && !(keepUv && k === 'uv')) g2.deleteAttribute(k);
     if (!byMat.has(mat)) byMat.set(mat, []);
     byMat.get(mat)!.push(g2);
   });

@@ -12,8 +12,11 @@ import { initials, scoresTable, topScore } from './scores';
 import { OPERATIONS } from './sim';
 import { t, translateStatic, setLang, getLangSetting, onLangChange, available, LANGUAGES } from './i18n';
 import { playVyvyxIntro } from './vyvyx/vyvyx-intro.js';
+import { modelSet, setModelSet, ludoAvailable, loadLudoModels, type ModelSet } from './ludo-models';
 
 translateStatic();
+// optional Ludo model set must be decoded before the world is built
+if (ludoAvailable && modelSet() === 'ludo') await loadLudoModels();
 const game = new Game(document.getElementById('app')!);
 (window as any).game = game;
 
@@ -30,6 +33,7 @@ function syncMenu() {
   ($('opt-padguide') as HTMLInputElement).checked = game.settings.padGuide;
   ($('opt-tips') as HTMLInputElement).checked = game.settings.tips;
   ($('opt-quality') as HTMLSelectElement).value = game.settings.quality;
+  ($('opt-models') as HTMLSelectElement).value = modelSet();
   for (const k of ['music', 'voicevol', 'sfx']) $(`val-${k}`).textContent = `${Math.round(Number(($(`opt-${k}`) as HTMLInputElement).value) * 100)}%`;
   renderOps();
   renderDiff();
@@ -155,6 +159,14 @@ $('opt-tips').addEventListener('change', (e) => { game.settings.tips = (e.target
 $('btn-reset-tips').addEventListener('click', () => { game.tips.reset(); const b = $('btn-reset-tips'); b.textContent = t('TIPS RESET'); setTimeout(() => { b.textContent = t('SHOW TIPS AGAIN'); }, 1500); });
 $('opt-padguide').addEventListener('change', (e) => { game.settings.padGuide = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 $('opt-vibe').addEventListener('change', (e) => { game.settings.vibration = (e.target as HTMLInputElement).checked; game.saveSettings(); game.rumble(0.6, 120); });
+if (!ludoAvailable) $('opt-models').closest('label')!.remove();
+$('opt-models')?.addEventListener('change', (e) => {
+  // swapping model sets rebuilds the world, so reload (dropping any ?models= override)
+  setModelSet((e.target as HTMLSelectElement).value as ModelSet);
+  const u = new URL(location.href);
+  if (u.searchParams.has('models')) { u.searchParams.delete('models'); location.replace(u.toString()); }
+  else location.reload();
+});
 $('opt-quality').addEventListener('change', (e) => { game.settings.quality = (e.target as HTMLSelectElement).value as any; if (game.settings.quality === 'auto') game.qualityLevel = 2; game.applyQuality(); game.saveSettings(); });
 $('opt-shake').addEventListener('change', (e) => { game.settings.shake = (e.target as HTMLInputElement).checked; game.saveSettings(); });
 
