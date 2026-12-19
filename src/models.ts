@@ -504,9 +504,12 @@ export function setBattleshipBuilt(g: THREE.Group, built: number) {
 
 export function makeShipyard() {
   const g = new THREE.Group();
-  // two piers
-  g.add(box(8, 10, 200, P.concrete, -30, 0, 0));
-  g.add(box(8, 10, 200, P.concrete, 30, 0, 0));
+  // two piers (the upgraded set swaps them for a concrete graving dock)
+  const dock = new THREE.Group();
+  dock.add(box(8, 10, 200, P.concrete, -30, 0, 0));
+  dock.add(box(8, 10, 200, P.concrete, 30, 0, 0));
+  g.add(dock);
+  skin(dock, 'drydock');
   const gantries: THREE.Object3D[] = [];
   for (const z of [-60, 0, 60]) {
     const gan = new THREE.Group();
@@ -519,6 +522,7 @@ export function makeShipyard() {
     gan.add(lamp);
     gan.userData.hook = hook;
     g.add(gan);
+    skin(gan, 'gantry', { keep: [hook] });
     gantries.push(gan);
   }
   g.userData = { gantries };
@@ -683,6 +687,18 @@ export function makeCrane() {
   arm.add(box(3, 2, 3, 0x2e86c1, 0, -10.5, 20));
   g.add(arm);
   g.userData = { arm };
+  skin(g, 'crane');
+  const model = g.userData.ludo as THREE.Object3D | undefined;
+  if (model) {
+    // the whole crane slews on its turntable: centre the model's turntable on the tower axis and hang it off the arm
+    const piv = (model.userData.fit?.pivot ?? [0, 0]) as number[];
+    const sz = model.userData.size as THREE.Vector3;
+    model.position.x = -piv[0] * sz.x * model.scale.x;
+    model.position.z = -piv[1] * sz.z * model.scale.z;
+    g.updateMatrixWorld(true);
+    arm.attach(model);
+  }
+  g.userData.arm = arm;
   return g;
 }
 
@@ -715,7 +731,7 @@ export function makeDock(len = 40) {
     g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, -4, -3, z));
     g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, 4, -3, z));
   }
-  return g;
+  return skin(g, 'pier');
 }
 
 export function makeFlagship() {

@@ -25,7 +25,7 @@ export const ludoAvailable = Object.keys(import.meta.glob('./ludo/*.glb')).lengt
 
 /** per-model fit tweaks: yaw turns the model so its nose points +z; fit picks how it's sized */
 interface Cut { y: number; z?: number; r?: number }
-interface Fit { cut?: Cut; rotor?: { y: number; z: number; r: number }; mirror?: boolean; deck?: number; deckY?: number; yaw?: number; fit?: 'long' | 'width' | 'height' | 'area'; scale?: number; dy?: number; dz?: number }
+interface Fit { cut?: Cut; rotor?: { y: number; z: number; r: number }; mirror?: boolean; deck?: number; deckY?: number; yaw?: number; fit?: 'long' | 'width' | 'height' | 'area'; scale?: number; dy?: number; dz?: number; pivot?: number[] }
 
 const cache = new Map<string, THREE.Object3D>();
 let active = false;
