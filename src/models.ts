@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { skin } from './ludo-models';
+import { skin, ludoActive } from './ludo-models';
+import { makeFigure, type Role } from './people';
+export { posePerson } from './people';
 
 // Procedural low-poly models. Everything here is original geometry built from primitives.
 
@@ -502,9 +504,12 @@ export function setBattleshipBuilt(g: THREE.Group, built: number) {
 
 export function makeShipyard() {
   const g = new THREE.Group();
-  // two piers
-  g.add(box(8, 10, 200, P.concrete, -30, 0, 0));
-  g.add(box(8, 10, 200, P.concrete, 30, 0, 0));
+  // two piers (the upgraded set swaps them for a concrete graving dock)
+  const dock = new THREE.Group();
+  dock.add(box(8, 10, 200, P.concrete, -30, 0, 0));
+  dock.add(box(8, 10, 200, P.concrete, 30, 0, 0));
+  g.add(dock);
+  skin(dock, 'drydock');
   const gantries: THREE.Object3D[] = [];
   for (const z of [-60, 0, 60]) {
     const gan = new THREE.Group();
@@ -517,6 +522,7 @@ export function makeShipyard() {
     gan.add(lamp);
     gan.userData.hook = hook;
     g.add(gan);
+    skin(gan, 'gantry', { keep: [hook] });
     gantries.push(gan);
   }
   g.userData = { gantries };
@@ -681,10 +687,24 @@ export function makeCrane() {
   arm.add(box(3, 2, 3, 0x2e86c1, 0, -10.5, 20));
   g.add(arm);
   g.userData = { arm };
+  skin(g, 'crane');
+  const model = g.userData.ludo as THREE.Object3D | undefined;
+  if (model) {
+    // the whole crane slews on its turntable: centre the model's turntable on the tower axis and hang it off the arm
+    const piv = (model.userData.fit?.pivot ?? [0, 0]) as number[];
+    const sz = model.userData.size as THREE.Vector3;
+    model.position.x = -piv[0] * sz.x * model.scale.x;
+    model.position.z = -piv[1] * sz.z * model.scale.z;
+    g.updateMatrixWorld(true);
+    arm.attach(model);
+  }
+  g.userData.arm = arm;
   return g;
 }
 
-export function makePerson(color?: number) {
+/** a person; the upgraded model set gets a jointed, dressed figure (see people.ts) */
+export function makePerson(color?: number, role: Role = 'villager') {
+  if (ludoActive()) return makeFigure(role, color);
   const g = new THREE.Group();
   const c = color ?? [0xd35400, 0x2e86c1, 0xf1c40f, 0xecf0f1, 0x27ae60, 0xc0392b][Math.floor(Math.random() * 6)];
   g.add(box(1, 1.8, 0.8, c, 0, 1.6, 0, false));

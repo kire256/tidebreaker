@@ -51,9 +51,9 @@ export class Compound extends Entity {
     this.place(x, z);
     this.total = this.hostages = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < this.hostages; i++) {
-      const p = M.makePerson();
+      const p = M.makePerson(undefined, 'hostage');
       p.position.set(rand(-9, 9), 0, rand(-9, 9));
-      p.userData = { phase: rand(0, 6), tx: p.position.x, tz: p.position.z };
+      p.userData = { phase: rand(0, 6), tx: p.position.x, tz: p.position.z, cheer: Math.random() < 0.4 };
       this.obj.add(p);
       this.people.push(p);
     }
@@ -73,6 +73,7 @@ export class Compound extends Entity {
       u.phase += dt * (free ? 8 : 1.5);
       m.position.y = free ? Math.abs(Math.sin(u.phase)) * 1.4 : 0;
       if (free) m.rotation.y = angleTo(this.x + m.position.x, this.z + m.position.z, p.x, p.z);
+      M.posePerson(m, free ? (u.cheer ? 'cheer' : 'wave') : 'handsup', u.phase);
     }
     if (this.hostages <= 0 || g.state !== 'playing') return;
     if (free && !this.freedSaid) {
