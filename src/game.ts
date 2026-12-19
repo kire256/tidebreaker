@@ -160,6 +160,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.localClippingEnabled = true; // Ludo Leviathan build-up
     this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 2, 5000);

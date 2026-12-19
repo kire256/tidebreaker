@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skin } from './ludo-models';
 
 // Procedural low-poly models. Everything here is original geometry built from primitives.
 
@@ -93,7 +94,7 @@ export function makeGunship() {
   green.position.set(4.5, -0.4, 0.6);
   body.add(red, green);
   g.userData = { body, rotor, tail };
-  return g;
+  return skin(g, 'gunship', { keep: [rotor], parent: body });
 }
 
 export function makeCarrier() {
@@ -159,7 +160,7 @@ export function makeCarrier() {
     const l2 = l.clone(); l2.position.x = 29; g.add(l2);
   }
   g.userData = { radar, ciws };
-  return g;
+  return skin(g, 'carrier');
 }
 
 export function makeFriendlyJet() {
@@ -171,7 +172,7 @@ export function makeFriendlyJet() {
   (wing.material as THREE.Material).side = THREE.DoubleSide;
   g.add(wing);
   g.add(box(0.3, 3, 2.5, 0x8f9ba5, 0, 1.5, -4.5));
-  return g;
+  return skin(g, 'friendlyjet');
 }
 
 export function makeFactory(level: number) {
@@ -211,7 +212,7 @@ export function makeFactory(level: number) {
   const flag = box(0.2, 4, 7, P.ember, 16, 16, 15.5, false);
   g.add(flag);
   g.userData = { stacks, flag };
-  return g;
+  return skin(g, 'foundry');
 }
 
 /** Palm Cay forward pad: a landing disc with an H, edge lights, fuel drums, an ammo tent and a windsock */
@@ -264,7 +265,7 @@ export function makeGuardTower() {
   turret.add(box(1.2, 1, 1.6, 0x2a2a2a, 0, 0, 0), box(0.35, 0.35, 3.4, 0x1a1a1a, 0, 0.1, 2));
   g.add(turret);
   g.userData.turret = turret;
-  return g;
+  return skin(g, 'guardtower', { keep: [turret] });
 }
 
 export function makeCrater() {
@@ -305,7 +306,7 @@ export function makeAAGun() {
   turret.add(barrels);
   g.add(turret);
   g.userData = { turret };
-  return g;
+  return skin(g, 'aagun', { parent: turret });
 }
 
 export function makeSAM() {
@@ -324,7 +325,7 @@ export function makeSAM() {
   turret.add(rack);
   g.add(turret);
   g.userData = { turret };
-  return g;
+  return skin(g, 'sam', { parent: turret });
 }
 
 export function makeTank() {
@@ -338,7 +339,7 @@ export function makeTank() {
   turret.add(box(1.2, 0.3, 1.2, P.ember, 0, 1.5, -1));
   g.add(turret);
   g.userData = { turret };
-  return g;
+  return skin(g, 'tank');
 }
 
 export function makeTruck(color = 0x8a6a3a) {
@@ -348,7 +349,7 @@ export function makeTruck(color = 0x8a6a3a) {
   g.add(box(3.4, 0.8, 9.5, 0x222222, 0, 0.4, 0.5));
   const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.2), lampGlow);
   l.position.set(0, 1.2, 4.6); g.add(l);
-  return g;
+  return skin(g, 'truck');
 }
 
 export function makePatrolBoat() {
@@ -365,7 +366,7 @@ export function makePatrolBoat() {
   g.add(turret);
   g.add(box(6.2, 0.5, 2, P.ember, 0, 1.8, -7));
   g.userData = { turret };
-  return g;
+  return skin(g, 'gunboat');
 }
 
 export function makeFreighter() {
@@ -379,7 +380,7 @@ export function makeFreighter() {
   g.add(box(10, 7, 6, 0xdcd6c8, 0, 6, -18));
   g.add(box(9.6, 1, 0.3, nightGlow, 0, 8, -14.9, false));
   g.add(cyl(1.2, 1.4, 5, P.ember, 8, 0, 11, -20));
-  return g;
+  return skin(g, 'freighter');
 }
 
 export function makeFishingBoat() {
@@ -389,7 +390,7 @@ export function makeFishingBoat() {
   g.add(box(3, 2.4, 3, 0xf4f1e8, 0, 2.6, -1.5));
   g.add(cyl(0.2, 0.2, 9, 0x5a4630, 5, 0, 5, 2.5));
   g.add(box(0.1, 0.1, 6, 0x333333, 0, 8, 0).rotateX(0.5));
-  return g;
+  return skin(g, 'fishingboat');
 }
 
 export function makeJet() {
@@ -407,7 +408,7 @@ export function makeJet() {
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4, 6), mat(0xff8833, { basic: true }));
   flame.rotation.x = -Math.PI / 2; flame.position.z = -8.4;
   g.add(flame);
-  return g;
+  return skin(g, 'jet');
 }
 
 export function makeBomber() {
@@ -419,7 +420,7 @@ export function makeBomber() {
   g.add(box(14, 0.6, 3.5, P.enemyDark, 0, 1, -11.5));
   g.add(box(0.5, 5, 4, P.ember, 0, 3, -11.5));
   g.add(box(2.6, 1, 3, mat(0xffaa55, { emissive: 0xff6622 }), 0, 2, 10));
-  return g;
+  return skin(g, 'bomber');
 }
 
 /** battleship model, `built` 0..1 shows partial construction */
@@ -463,10 +464,37 @@ export function makeBattleship(built = 1) {
   const n = Math.max(1, Math.ceil(built * parts.length));
   parts.forEach((p, i) => { p.visible = i < n; g.add(p); });
   g.userData = { turrets, aa, parts, stackPos: new THREE.Vector3(0, 30, -24) };
+  skin(g, 'leviathan');
+  if (g.userData.ludo) clipToBuilt(g.userData.ludo, built);
   return g;
 }
 
+/** the Ludo Leviathan is revealed keel-up while it's being built (a clipping plane that rides with the ship) */
+function clipToBuilt(model: THREE.Object3D, built: number) {
+  const plane = new THREE.Plane();
+  const up = new THREE.Vector3(), pt = new THREE.Vector3();
+  model.userData.built = built;
+  const box = new THREE.Box3().setFromObject(model);
+  const y0 = box.min.y, h = box.max.y - box.min.y;
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const clone = (x: THREE.Material) => { const c = x.clone(); c.clippingPlanes = [plane]; return c; };
+    m.material = Array.isArray(m.material) ? m.material.map(clone) : clone(m.material);
+    m.onBeforeRender = () => {
+      const b = model.userData.built as number;
+      if (b >= 1) { plane.set(up.set(0, 1, 0), 1e9); return; }
+      // model-space cut height -> world plane facing down (keep what is below it)
+      const p = model.parent!;
+      up.set(0, 1, 0).transformDirection(p.matrixWorld).negate();
+      pt.set(0, y0 + (0.15 + 0.85 * b) * h, 0).applyMatrix4(p.matrixWorld);
+      plane.setFromNormalAndCoplanarPoint(up, pt);
+    };
+  });
+}
+
 export function setBattleshipBuilt(g: THREE.Group, built: number) {
+  if (g.userData.ludo) g.userData.ludo.userData.built = built;
   const parts: THREE.Object3D[] = g.userData.parts;
   const n = Math.floor(built * parts.length);
   parts.forEach((p, i) => (p.visible = i < Math.max(1, n)));
@@ -504,7 +532,7 @@ export function makeHangar() {
   g.add(box(0.5, 13, 24, P.enemyDark, 20, 5, 0));
   g.add(box(0.4, 2, 18, nightGlow, 20.3, 10, 0, false));
   g.add(box(3, 18, 3, P.ember, 16, 9, 18));
-  return g;
+  return skin(g, 'hangar');
 }
 
 export function makeRunway(len = 260) {
@@ -536,7 +564,7 @@ export function makeRadar() {
   blink.position.y = 26;
   g.add(blink);
   g.userData = { dish, blink };
-  return g;
+  return skin(g, 'radar');
 }
 
 export function makeHouse() {
@@ -549,7 +577,7 @@ export function makeHouse() {
   roof.rotation.y = Math.PI / 4; roof.position.y = h + 1; roof.castShadow = true;
   g.add(roof);
   g.add(box(1.6, 1.6, 0.2, nightGlow, w * 0.2, h * 0.55, d / 2 + 0.05, false));
-  return g;
+  return skin(g, 'house');
 }
 
 /** a small rubber duck (an easter egg that rides on the gunship's nose once found) */
@@ -610,7 +638,7 @@ export function makePalm() {
   trunk.add(crown);
   g.add(trunk);
   g.userData = { sway: trunk, phase: Math.random() * 10 };
-  return g;
+  return skin(g, 'palm', { parent: trunk });
 }
 
 export function makePine() {
@@ -620,7 +648,7 @@ export function makePine() {
   g.add(cone(4.5, 8, 0x2f6e3a, 6, 0, 7, 0));
   g.add(cone(3.4, 6, 0x3a7d45, 6, 0, 10.5, 0));
   g.scale.setScalar(s);
-  return g;
+  return skin(g, 'pine');
 }
 
 export function makeLighthouse() {
@@ -638,7 +666,7 @@ export function makeLighthouse() {
   beamPivot.add(beam);
   g.add(beamPivot);
   g.userData = { beamPivot, beam };
-  return g;
+  return skin(g, 'lighthouse', { keep: [beamPivot] });
 }
 
 export function makeCrane() {
