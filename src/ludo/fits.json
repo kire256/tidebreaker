@@ -11,6 +11,9 @@
  "crane": {
   "scale": 1.25
  },
+ "drydock": {
+  "dy": -0.11
+ },
  "fishingboat": {
   "yaw": -2.41,
   "deck": 0.314,

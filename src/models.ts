@@ -731,7 +731,7 @@ export function makeDock(len = 40) {
     g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, -4, -3, z));
     g.add(cyl(0.6, 0.6, 10, 0x4a3a2a, 5, 4, -3, z));
   }
-  return skin(g, 'pier');
+  return g;
 }
 
 export function makeFlagship() {
