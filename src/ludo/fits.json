@@ -1,0 +1,75 @@
+{
+ "aagun": {},
+ "bomber": {
+  "yaw": 0.76
+ },
+ "carrier": {
+  "mirror": true,
+  "deck": 0.153,
+  "deckY": 12.7
+ },
+ "foundry": {
+  "fit": "area"
+ },
+ "fishingboat": {
+  "yaw": -2.41,
+  "deck": 0.314,
+  "deckY": 1.5
+ },
+ "freighter": {
+  "yaw": -1.5708,
+  "deck": 0.212,
+  "deckY": 2.5
+ },
+ "friendlyjet": {
+  "yaw": 0.797
+ },
+ "gunship": {
+  "cut": {
+   "y": 0.9,
+   "z": 0.113,
+   "r": 0.42
+  },
+  "rotor": {
+   "y": 0.94,
+   "z": 0.113,
+   "r": 0.37
+  },
+  "scale": 1.3
+ },
+ "gunboat": {
+  "yaw": -1.5708,
+  "deck": 0.119,
+  "deckY": 2
+ },
+ "hangar": {
+  "fit": "area",
+  "yaw": 1.5708
+ },
+ "jet": {},
+ "leviathan": {
+  "deck": 0.113,
+  "deckY": 8
+ },
+ "guardtower": {
+  "fit": "height"
+ },
+ "house": {
+  "fit": "area"
+ },
+ "lighthouse": {
+  "fit": "height"
+ },
+ "palm": {
+  "fit": "height"
+ },
+ "radar": {
+  "fit": "height"
+ },
+ "sam": {},
+ "tank": {},
+ "truck": {},
+ "pine": {
+  "fit": "height"
+ }
+}

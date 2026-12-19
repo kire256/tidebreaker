@@ -148,7 +148,8 @@ export class Player {
           const [ax, az] = g.screenToWorld(aim[0], aim[1]);
           this.heading = turnToward(this.heading, Math.atan2(ax, az), dt * 7);
         } else if (m > 0.1) this.heading = turnToward(this.heading, Math.atan2(mx, mz), dt * 4.5);
-        turn = clamp(wrapAngle(this.heading - before) / (dt * 4.5), -1, 1);
+        // dt can be 0 on a repeated frame timestamp: 0/0 would poison roll with NaN and hide the gunship for good
+        turn = dt > 0 ? clamp(wrapAngle(this.heading - before) / (dt * 4.5), -1, 1) : 0;
         if (m > 0.1) {
           this.vx += (mx / m) * Math.min(1, m) * 120 * dt;
           this.vz += (mz / m) * Math.min(1, m) * 120 * dt;
@@ -304,6 +305,8 @@ export class Player {
     const bob = this.state === 'landed' ? 0 : Math.sin(g.time * 2.2) * 0.5;
     this.obj.position.set(this.x, this.alt + bob, this.z);
     this.obj.rotation.set(0, this.heading, 0);
+    if (!Number.isFinite(this.pitch)) this.pitch = 0;
+    if (!Number.isFinite(this.roll)) this.roll = 0;
     ud.body.rotation.set(this.pitch, 0, this.roll);
     this.obj.visible = this.invuln <= 0 || Math.floor(this.invuln * 10) % 2 === 0;
 
