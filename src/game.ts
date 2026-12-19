@@ -23,7 +23,7 @@ import { BaySim, DIFFICULTIES, Difficulty, OPERATIONS, Operation, combine } from
 import {
   Entity, Gunner, Carrier, Factory, Shipyard, Hangar, Runway, taxiRoute, RadarStation, House, FishingBoat, Truck, Battleship, makeAirstrip,
 } from './entities';
-import { setNightLevel, makeFishingBoat, makeHelipad, makePerson, mat } from './models';
+import { setNightLevel, makeFishingBoat, makeHelipad, makePerson, posePerson, mat } from './models';
 import {
   ISLANDS, buildTerrain, addFootprint, clearDynamicFootprints, Water, Environment, heightAt, coastPoint, CARRIER_POS, ALT, findLandSpot, Island, wrapAngleTo, wrapCoord, wrapDist, WORLD_HALF, WRAP,
 } from './world';
@@ -1271,7 +1271,7 @@ export class Game {
       const a = rand(-0.3, 2.2), r = rand(19, 34);
       const x = FORWARD_PAD.x + Math.cos(a) * r, z = FORWARD_PAD.z + Math.sin(a) * r;
       if (heightAt(x, z) < 0.3) continue;
-      const m = makePerson(i % 3 ? 0x1f3a5f : 0xecf0f1);
+      const m = makePerson(i % 3 ? 0x1f3a5f : 0xecf0f1, i % 3 ? 'sailor' : 'deck');
       const y = Math.max(heightAt(x, z), 0);
       m.position.set(x, y, z); m.scale.setScalar(1.4);
       m.userData = { y, phase: rand(0, 6), cheer: false };
@@ -1291,8 +1291,9 @@ export class Game {
     const p = this.player;
     for (const m of v.crew) {
       const u = m.userData;
-      if (!u.cheer) continue;
+      if (!u.cheer) { u.phase += dt; posePerson(m, 'idle', u.phase); continue; }
       u.phase += dt * 8;
+      posePerson(m, 'cheer', u.phase);
       m.position.y = u.y + Math.abs(Math.sin(u.phase)) * 1.5;
       m.rotation.y = angleTo(m.position.x, m.position.z, p.x, p.z);
     }

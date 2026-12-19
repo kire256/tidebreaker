@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { skin } from './ludo-models';
+import { skin, ludoActive } from './ludo-models';
+import { makeFigure, type Role } from './people';
+export { posePerson } from './people';
 
 // Procedural low-poly models. Everything here is original geometry built from primitives.
 
@@ -684,7 +686,9 @@ export function makeCrane() {
   return g;
 }
 
-export function makePerson(color?: number) {
+/** a person; the upgraded model set gets a jointed, dressed figure (see people.ts) */
+export function makePerson(color?: number, role: Role = 'villager') {
+  if (ludoActive()) return makeFigure(role, color);
   const g = new THREE.Group();
   const c = color ?? [0xd35400, 0x2e86c1, 0xf1c40f, 0xecf0f1, 0x27ae60, 0xc0392b][Math.floor(Math.random() * 6)];
   g.add(box(1, 1.8, 0.8, c, 0, 1.6, 0, false));

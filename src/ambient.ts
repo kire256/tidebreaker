@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Game } from './game';
 import * as M from './models';
+import type { Role } from './people';
 import { isSkinHidden } from './ludo-models';
 import { ISLANDS, heightAt, findLandSpot, Island, addFootprint, footprintFree } from './world';
 import { rand, dist, angleTo, turnToward, pick } from './util';
@@ -139,13 +140,13 @@ export class Ambient {
     // villagers near houses, workers near foundries
     const houses = g.entities.filter((e) => e.kind === 'house');
     for (const h of houses) {
-      if (Math.random() < 0.55) this.addWalker(h.x, h.z, undefined);
+      if (Math.random() < 0.55) this.addWalker(h.x, h.z, undefined, 'villager');
     }
-    for (const f of g.factories) for (let i = 0; i < 4; i++) this.addWalker(f.x, f.z, pick([0xd35400, 0xf39c12]));
+    for (const f of g.factories) for (let i = 0; i < 4; i++) this.addWalker(f.x, f.z, pick([0xd35400, 0xf39c12]), 'worker');
   }
 
-  addWalker(x: number, z: number, color?: number) {
-    const p = M.makePerson(color);
+  addWalker(x: number, z: number, color?: number, role: Role = 'villager') {
+    const p = M.makePerson(color, role);
     const s = findLandSpot(x, z, 10, 40, 1, 30, 10);
     if (!s) return;
     p.position.set(s.x, heightAt(s.x, s.y), s.y);
@@ -167,7 +168,7 @@ export class Ambient {
     const g = this.g, t = g.time, night = g.env.night;
     for (const w of this.walkers) {
       const o = w.obj;
-      if (w.wait > 0 && w.flee <= 0) { w.wait -= dt; continue; }
+      if (w.wait > 0 && w.flee <= 0) { w.wait -= dt; M.posePerson(o, 'idle', t + w.speed * 7); continue; }
       w.flee = Math.max(0, w.flee - dt);
       const dx = w.tx - o.position.x, dz = w.tz - o.position.z, d = Math.hypot(dx, dz);
       if (d < 1.5) {
@@ -182,6 +183,7 @@ export class Ambient {
       if (h < 0.8) { w.tx = w.hx; w.tz = w.hz; continue; }
       o.position.set(nx, h + Math.abs(Math.sin(t * 10 * (w.flee > 0 ? 2 : 1) + nx)) * 0.4, nz);
       o.rotation.y = Math.atan2(dx, dz);
+      M.posePerson(o, w.flee > 0 ? 'run' : 'walk', t * (w.flee > 0 ? 14 : w.speed * 2.2) + w.hx);
     }
     for (const f of this.flocks) {
       f.ang += f.speed * dt * (f.scatter > 0 ? 3 : 1);

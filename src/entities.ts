@@ -117,9 +117,9 @@ export class Carrier extends Entity {
     CARRIER_POS.set(LANE_X, 0, CARRIER_START_Z);
     this.place(CARRIER_POS.x, CARRIER_POS.z, 0);
     for (let i = 0; i < 10; i++) {
-      const p = M.makePerson(pick([0xf1c40f, 0x2e86c1, 0xc0392b, 0x27ae60, 0xecf0f1]));
+      const p = M.makePerson(i < 2 ? 0xf1c40f : pick([0x2e86c1, 0xc0392b, 0x27ae60, 0xecf0f1, 0x8e44ad, 0x8b5a2b]), 'deck');
       p.position.set(rand(-22, 18), 12.7, rand(-90, 90));
-      p.userData = { tx: p.position.x, tz: p.position.z, wait: rand(0, 3), cheer: false, phase: rand(0, 6) };
+      p.userData = { tx: p.position.x, tz: p.position.z, wait: rand(0, 3), cheer: false, phase: rand(0, 6), director: i < 2 };
       this.obj.add(p);
       this.crew.push(p);
     }
@@ -160,13 +160,21 @@ export class Carrier extends Entity {
         u.phase += dt * 9;
         p.position.y = 12.7 + Math.abs(Math.sin(u.phase)) * 2;
         p.rotation.y += dt * 2;
+        M.posePerson(p, 'cheer', u.phase);
         continue;
       }
       u.wait -= dt;
-      if (u.wait > 0) continue;
+      if (u.wait > 0) {
+        // yellow-shirt directors wave the gunship in while they wait; the rest stand by
+        u.phase += dt * 3;
+        M.posePerson(p, p.userData.director ? 'signal' : 'idle', u.phase);
+        continue;
+      }
       const dx = u.tx - p.position.x, dz = u.tz - p.position.z;
       const d = Math.hypot(dx, dz);
       if (d < 1) { u.tx = rand(-22, 18); u.tz = rand(-90, 90); u.wait = rand(1, 5); continue; }
+      u.phase += dt * 9;
+      M.posePerson(p, 'walk', u.phase);
       p.position.x += (dx / d) * 6 * dt; p.position.z += (dz / d) * 6 * dt;
       p.rotation.y = Math.atan2(dx, dz);
     }

@@ -9,14 +9,15 @@ import { store } from './util';
 import FITS from './ludo/fits.json';
 
 export type ModelSet = 'classic' | 'ludo';
-const KEY = 'tidebreaker.models';
+// new key so everyone moves to the upgraded default once (the old key defaulted to classic)
+const KEY = 'tidebreaker.modelSet';
 const HIDDEN_LAYER = 31;
 
-/** model set chosen in Options (or forced with ?models=ludo / ?models=classic) */
+/** model set chosen in Options (upgraded by default when the build includes it) (or forced with ?models=ludo / ?models=classic) */
 export function modelSet(): ModelSet {
   const q = new URLSearchParams(location.search).get('models');
   if (q === 'ludo' || q === 'classic') return q;
-  return store.get(KEY, import.meta.env.VITE_TB_MODELS || 'classic') === 'ludo' ? 'ludo' : 'classic';
+  return store.get(KEY, import.meta.env.VITE_TB_MODELS || 'ludo') === 'ludo' ? 'ludo' : 'classic';
 }
 export function setModelSet(s: ModelSet) { store.set(KEY, s); }
 /** true when the build includes Ludo models at all */
