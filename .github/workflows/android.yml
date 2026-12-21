@@ -2,16 +2,26 @@ name: Android build
 
 # Builds a debug APK (install it on a phone to test) on every push to main,
 # and a signed release bundle (.aab) for the Play Store when the signing secrets are set.
+# Run it by hand (Actions > Android build > Run workflow) and pick a Play track to also upload the
+# signed bundle to Google Play as a draft release. That needs the PLAY_SERVICE_ACCOUNT_JSON secret,
+# and the very first bundle must be uploaded by hand in Play Console (Google requires it).
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      play_track:
+        description: Upload the signed bundle to this Google Play track (as a draft)
+        type: choice
+        default: none
+        options: [none, internal, alpha]
 
 jobs:
   android:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.TIDEBREAKER_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,15 +44,23 @@ jobs:
           npm ci
           npm run typecheck
           npm run android:sync
+          echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
 
       - name: Debug APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug -PversionCode=${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleDebug -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
 
       - uses: actions/upload-artifact@v4
         with:
           name: tidebreaker-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+
+      # Without the signing secrets this still builds an unsigned bundle, so a broken release build
+      # (R8 shrinking, plugin rules) shows up in CI before the first Play upload. Only signed bundles are kept.
+      - name: Release bundle (unsigned check)
+        if: ${{ env.HAS_KEY != 'true' }}
+        working-directory: android
+        run: ./gradlew --no-daemon bundleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
 
       - name: Release bundle (signed)
         if: ${{ env.HAS_KEY == 'true' }}
@@ -54,10 +72,25 @@ jobs:
         run: |
           echo "${{ secrets.TIDEBREAKER_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export TIDEBREAKER_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
-          ./gradlew --no-daemon bundleRelease -PversionCode=${{ github.run_number }}
+          ./gradlew --no-daemon bundleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
 
       - uses: actions/upload-artifact@v4
-        if: ${{ hashFiles('android/app/build/outputs/bundle/release/*.aab') != '' }}
+        if: ${{ env.HAS_KEY == 'true' }}
         with:
           name: tidebreaker-release-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/mapping/release/mapping.txt
+
+      - name: Upload to Google Play (draft)
+        if: ${{ env.HAS_KEY == 'true' && env.HAS_PLAY == 'true' && github.event_name == 'workflow_dispatch' && inputs.play_track != 'none' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.kire256.tidebreaker
+          releaseFiles: android/app/build/outputs/bundle/release/*.aab
+          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
+          tracks: ${{ inputs.play_track }}
+          # an app that has never been published only accepts draft releases; roll it out in Play Console
+          status: draft
+          releaseName: ${{ env.VERSION_NAME }} (${{ github.run_number }})
