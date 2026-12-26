@@ -459,5 +459,9 @@
  "{unit} shot down by Meridian point defense": "{unit} abattu par la défense rapprochée du Meridian",
  "Kestrel went down fighting — {n} targets destroyed in the crash": "Kestrel est tombé en combattant — {n} cibles détruites dans le crash",
  "Kestrel went down fighting — the wreck hit enemy targets": "Kestrel est tombé en combattant — l’épave a touché des cibles ennemies",
- "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "Tu t’écrases, mais tu peux encore diriger un peu. Vise une cible ennemie avec l’épave pour l’emporter avec toi."
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "Tu t’écrases, mais tu peux encore diriger un peu. Vise une cible ennemie avec l’épave pour l’emporter avec toi.",
+ "Access code": "Code d'accès",
+ "UNLOCK": "DÉBLOQUER",
+ "Code accepted. The full game is unlocked.": "Code accepté. Le jeu complet est débloqué.",
+ "That code is not valid.": "Ce code n'est pas valide."
 }

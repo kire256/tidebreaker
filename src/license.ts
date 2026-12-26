@@ -7,7 +7,10 @@ import { desktop } from './display';
 import { openExternal } from './links';
 
 export const FULL_PRODUCT_ID = 'tidebreaker_full';
-const KEY = 'tidebreaker.full', DEBUG_KEY = 'tidebreaker.fullDebug';
+const KEY = 'tidebreaker.full', DEBUG_KEY = 'tidebreaker.fullDebug', ACCESS_KEY = 'tidebreaker.access';
+// SHA-256 of the access code for store reviewers (capital letters and digits only, no dashes). The code itself is never
+// written in the source or the game. To change it, replace the hash: devices that used the old code lock again.
+const ACCESS_HASH = '8c9b06a5402c03c62eabacf5bd628a6b8bd56c53a091fb0fa431f3be09915c56';
 // Which edition this is. Desktop builds say so in edition.json; a web build can be made a demo at build time
 // (VITE_TB_EDITION=demo, VITE_TB_STORE=itch, VITE_TB_STORE_URL=<full game page>), used for the itch.io browser demo.
 const env = import.meta.env;
@@ -26,14 +29,17 @@ class License {
   private bought = store.get(KEY, '') === '1';
   price = '';
   busy = false;
-  debug: LicenseDebug = (store.get(DEBUG_KEY, 'auto') as LicenseDebug) || 'auto';
+  /** opened with the access code: every operation can be picked, also without winning the one before */
+  access = this.store && store.get(ACCESS_KEY) === ACCESS_HASH;
+  /** Debug panel override; only test builds have it, and public builds ignore a value left by an older version */
+  debug: LicenseDebug = __TEST_BUILD__ ? (store.get(DEBUG_KEY, 'auto') as LicenseDebug) || 'auto' : 'auto';
   onChange: (() => void) | null = null;
 
   /** the whole game is available */
   get full() {
     if (this.debug !== 'auto') return this.debug === 'full';
     if (this.demo) return false;
-    return !this.store || this.bought;
+    return !this.store || this.bought || this.access;
   }
   /** operation 1 is free; the rest need the full version */
   opAllowed(id: number) { return id === 1 || this.full; }
@@ -86,6 +92,15 @@ class License {
       await this.refresh();
       return this.bought ? 'Full version restored.' : 'No full version purchase found on this Google account.';
     } catch { return 'Could not reach Google Play. Check your connection and try again.'; }
+  }
+  /** try an access code (Android app only); true if it opened the full game */
+  async enterCode(code: string): Promise<boolean> {
+    if (!this.store) return false;
+    const plain = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
+    if (Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('') !== ACCESS_HASH) return false;
+    this.access = true; store.set(ACCESS_KEY, ACCESS_HASH); this.onChange?.();
+    return true;
   }
   setDebug(m: LicenseDebug) { this.debug = m; store.set(DEBUG_KEY, m); this.onChange?.(); }
 }

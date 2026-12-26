@@ -459,5 +459,9 @@
  "{unit} shot down by Meridian point defense": "{unit}, 메리디언 근접 방어에 격추",
  "Kestrel went down fighting — {n} targets destroyed in the crash": "케스트렐, 끝까지 싸웠다 — 추락으로 목표 {n}개 파괴",
  "Kestrel went down fighting — the wreck hit enemy targets": "케스트렐, 끝까지 싸웠다 — 잔해가 적 목표에 명중",
- "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "추락 중이지만 아직 조금은 조종할 수 있다. 잔해를 적 목표로 몰아 함께 날려 버리자."
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "추락 중이지만 아직 조금은 조종할 수 있다. 잔해를 적 목표로 몰아 함께 날려 버리자.",
+ "Access code": "액세스 코드",
+ "UNLOCK": "잠금 해제",
+ "Code accepted. The full game is unlocked.": "코드가 확인되었습니다. 전체 게임이 잠금 해제되었습니다.",
+ "That code is not valid.": "유효하지 않은 코드입니다."
 }

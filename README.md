@@ -10,6 +10,7 @@ drydock that sails for your carrier, and bombers that eventually raid it.
     npm run dev            # local dev server
     npm run build          # dist/ (multi-file)
     npm run build:single   # dist-single/index.html (one self-contained file, open directly)
+    npm run build:test     # dist-test/index.html (the same, with the Debug panel)
 
 Standalone desktop: wrap `dist/` with Electron or Tauri (not set up yet). Android: see the Play Store plan (Capacitor recommended).
 

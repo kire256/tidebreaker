@@ -414,7 +414,7 @@ export class Game {
   isFactory(isl: { factory?: boolean; factoryOp?: number }) { return !!isl.factory || (isl.factoryOp !== undefined && this.op.id >= isl.factoryOp); }
   /** highest operation won so far (0 = none) */
   get opsWon() { return Number(store.get('tidebreaker.opsWon', '0')) || 0; }
-  opUnlocked(id: number) { return id >= 1 && id <= OPERATIONS.length && id <= this.opsWon + 1; }
+  opUnlocked(id: number) { return id >= 1 && id <= OPERATIONS.length && (license.access || id <= this.opsWon + 1); }
   /** unlocked by progress, and included in this copy of the game (Android free version: operation 1 only) */
   opPlayable(id: number) { return this.opUnlocked(id) && license.opAllowed(id); }
 

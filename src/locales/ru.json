@@ -459,5 +459,9 @@
  "{unit} shot down by Meridian point defense": "{unit}: сбит обороной «Меридиана»",
  "Kestrel went down fighting — {n} targets destroyed in the crash": "Кестрел погиб в бою — при падении уничтожено целей: {n}",
  "Kestrel went down fighting — the wreck hit enemy targets": "Кестрел погиб в бою — обломки поразили вражеские цели",
- "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "Вы падаете, но ещё можете немного рулить. Направьте обломки на вражескую цель, чтобы забрать её с собой."
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "Вы падаете, но ещё можете немного рулить. Направьте обломки на вражескую цель, чтобы забрать её с собой.",
+ "Access code": "Код доступа",
+ "UNLOCK": "ОТКРЫТЬ",
+ "Code accepted. The full game is unlocked.": "Код принят. Полная игра открыта.",
+ "That code is not valid.": "Этот код недействителен."
 }
