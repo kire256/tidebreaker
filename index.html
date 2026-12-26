@@ -156,6 +156,13 @@
       <label class="check">Screen shake <input type="checkbox" id="opt-shake" /></label>
       <label class="check">Vibration <input type="checkbox" id="opt-vibe" /></label>
       <button id="btn-restore-opt" class="ghost" style="display:none">RESTORE PURCHASE</button>
+      <div id="access-row" style="display:none">
+        <label class="select">Access code
+          <input type="text" id="opt-access" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        </label>
+        <button id="btn-access" class="ghost">UNLOCK</button>
+        <div id="access-msg" role="status"></div>
+      </div>
       <label class="check">Controller button guide <input type="checkbox" id="opt-padguide" /></label>
       <label class="check">Gameplay tips <input type="checkbox" id="opt-tips" /></label>
       <button id="btn-reset-tips" class="ghost">SHOW TIPS AGAIN</button>

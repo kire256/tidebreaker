@@ -459,5 +459,9 @@
  "{unit} shot down by Meridian point defense": "{unit} 被子午线号近防系统击落",
  "Kestrel went down fighting — {n} targets destroyed in the crash": "茶隼战斗到最后 — 坠毁摧毁了 {n} 个目标",
  "Kestrel went down fighting — the wreck hit enemy targets": "茶隼战斗到最后 — 残骸击中了敌方目标",
- "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "你正在坠落，但仍能稍微操控。把残骸对准敌方目标，与它同归于尽。"
+ "You're going down, but you can still steer a little. Aim the wreck at an enemy target to take it with you.": "你正在坠落，但仍能稍微操控。把残骸对准敌方目标，与它同归于尽。",
+ "Access code": "访问代码",
+ "UNLOCK": "解锁",
+ "Code accepted. The full game is unlocked.": "代码有效。完整游戏已解锁。",
+ "That code is not valid.": "该代码无效。"
 }

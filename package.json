@@ -5,11 +5,12 @@
     "dev": "vite",
     "build": "vite build",
     "build:single": "vite build --mode single",
+    "build:test": "vite build --mode test",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "voices": "node tools/gen-voices.mjs",
     "voices:lines": "node tools/lines.mjs",
-    "android:sync": "vite build && cap sync android",
+    "android:sync": "vite build --mode android-test && vite build && cap sync android",
     "android:open": "cap open android"
   },
   "dependencies": {

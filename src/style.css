@@ -85,6 +85,11 @@ body.intro #skip-hint { opacity: 1; }
 .sliders label.select { display: flex; flex-direction: column; gap: 4px; }
 .sliders input[type=range] { width: 100%; accent-color: #f08a24; height: 28px; }
 .sliders input[type=checkbox] { width: 22px; height: 22px; accent-color: #f08a24; }
+#access-row { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px 10px; }
+#access-row button { margin: 0; padding: 0 18px; font-size: 14px; min-height: 40px; }
+#opt-access { width: 100%; box-sizing: border-box; min-height: 40px; text-transform: uppercase; letter-spacing: 0.06em; }
+#access-msg { grid-column: 1 / -1; color: #f0c674; font-size: 13px; }
+#access-msg:empty { display: none; }
 .sliders .val { text-align: right; font-variant-numeric: tabular-nums; color: #e8f4fa; }
 .opt-hint { margin-top: 8px; font-size: 11px; color: #6f8fa3; }
 .menu-btns { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; }
@@ -111,7 +116,7 @@ h2 { margin: 4px 0 14px; letter-spacing: 0.3em; font-size: 15px; color: #8fd3ff;
 .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin: 18px 0; text-align: left; font-size: 13px; color: #9fc4d8; }
 .opts label { display: flex; flex-direction: column; gap: 4px; }
 .opts input[type=checkbox] { width: 20px; height: 20px; }
-select, input[type=range] { background: #12283a; color: #e8f2f8; border: 1px solid #2f5670; border-radius: 6px; padding: 6px; font-size: 13px; }
+select, input[type=range], input[type=text] { background: #12283a; color: #e8f2f8; border: 1px solid #2f5670; border-radius: 6px; padding: 6px; font-size: 13px; }
 button { pointer-events: auto; cursor: pointer; background: linear-gradient(180deg, #f08a24, #c4501a); color: #fff; border: none; border-radius: 8px; padding: 12px 42px; font-size: 18px; font-weight: 800; letter-spacing: 0.2em; margin: 6px; box-shadow: 0 6px 18px rgba(240, 138, 36, 0.35); }
 button:hover { filter: brightness(1.12); }
 button.ghost { background: transparent; border: 1px solid #5a7a90; box-shadow: none; font-size: 13px; padding: 9px 20px; }
@@ -193,7 +198,7 @@ body.touch .kb-only { display: none; }
   .sliders { gap: 8px; margin: 10px 0; }
   .story { margin: 4px 0; }
   button { padding: 12px 30px; font-size: 16px; min-height: 44px; }
-  select, input[type=range] { font-size: 16px; min-height: 40px; }
+  select, input[type=range], input[type=text] { font-size: 16px; min-height: 40px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   .opts { grid-template-columns: 1fr; }
