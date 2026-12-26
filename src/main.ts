@@ -131,12 +131,25 @@ function renderOps() {
   $('btn-restore').style.display = license.demo ? 'none' : '';
   $('full-text').innerHTML = license.demo ? t('This is the free demo. Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full game</b> on {store}.', { store: license.storeName }) : t('Ember Tide, Iron Crown, future operations and Ace difficulty are in the <b>full version</b>. One-time purchase, no ads.');
   renderDiff();
-  $('btn-restore-opt').style.display = license.store ? '' : 'none';
+  $('btn-restore-opt').style.display = $('access-row').style.display = license.store ? '' : 'none';
 }
 const fullMsg = (m: string) => { if (m) $('full-msg').textContent = m; };
 $('btn-buy-full').addEventListener('click', async () => { $('full-msg').textContent = ''; fullMsg(t(await license.buy())); renderOps(); });
 $('btn-restore').addEventListener('click', async () => { fullMsg(t(await license.restore())); renderOps(); });
 $('btn-restore-opt').addEventListener('click', async (e) => { const b = e.target as HTMLButtonElement, prev = b.textContent; b.textContent = t(await license.restore()).toUpperCase(); setTimeout(() => { b.textContent = prev; }, 3500); renderOps(); });
+// access code for store reviewers (Android app only)
+const accessIn = $<HTMLInputElement>('opt-access');
+async function enterAccess() {
+  if (!accessIn.value.trim()) return;
+  const ok = await license.enterCode(accessIn.value).catch(() => false);
+  $('access-msg').textContent = ok ? t('Code accepted. The full game is unlocked.') : t('That code is not valid.');
+  if (ok) { accessIn.value = ''; accessIn.blur(); }
+}
+$('btn-access').addEventListener('click', enterAccess);
+accessIn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') enterAccess();
+  if (e.key !== 'Escape') e.stopPropagation(); // typing must not reach the game's own keys
+});
 license.onChange = () => renderOps();
 license.init();
 syncMenu();
@@ -222,8 +235,10 @@ setupCyclers();
 document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('.book-link')) { e.preventDefault(); openExternal(BOOK_URL); } });
 // Steam build: mirror achievements earned before (or offline) to Steam
 if (desktop?.edition?.steam) for (const id of Object.keys(game.ach.data.unlocked)) desktop.unlockAchievement?.(id);
-const debugPanel = new DebugPanel(game, () => nav.reset());
-$('btn-pause-debug').addEventListener('click', () => { debugPanel.open(); nav.reset(); });
+// the Debug panel can unlock the full game, so only test builds have it
+const debugPanel = __TEST_BUILD__ ? new DebugPanel(game, () => nav.reset()) : null;
+if (debugPanel) $('btn-pause-debug').addEventListener('click', () => { debugPanel.open(); nav.reset(); });
+else $('btn-pause-debug').remove();
 $('btn-options-back').addEventListener('click', closeOptions);
 
 $('btn-start').addEventListener('click', () => {
@@ -273,10 +288,11 @@ const nav = (() => {
       else if (el.tagName === 'BUTTON') { idx += s; focus(list); }
     } else if (dir === 'a') {
       if (el instanceof HTMLInputElement && el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('change')); }
+      else if (el instanceof HTMLInputElement && el.type === 'text') el.focus();
       else if (el instanceof HTMLButtonElement) el.click();
     } else if (dir === 'b') {
       if (root.id === 'options') closeOptions();
-      else if (root.id === 'debug') debugPanel.close();
+      else if (root.id === 'debug') debugPanel?.close();
       else if (root.id === 'achievements') closeAch();
       else if (root.id === 'scores') closeScores();
       else if (root.id === 'play') go(playEl, menu);

@@ -39,6 +39,14 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug -PversionCode=${{ github.run_number }}
 
+      - name: Check that only the test build has the Debug panel
+        run: |
+          mark='Cycle: auto / free / full'
+          unzip -q -o android/app/build/outputs/apk/debug/*.apk 'assets/public/*' -d "$RUNNER_TEMP/apk"
+          js="$(grep -o 'assets/index-[^"]*\.js' "$RUNNER_TEMP/apk/assets/public/index.html" | head -1)"
+          grep -q "$mark" "$RUNNER_TEMP/apk/assets/public/$js"
+          ! grep -rq "$mark" android/app/src/main/assets/public
+
       - uses: actions/upload-artifact@v4
         with:
           name: tidebreaker-debug-apk
