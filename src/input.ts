@@ -13,6 +13,8 @@ export class Input {
   /** the gamepad was the last device used (keyboard, mouse or touch clears it) */
   usingPad = false;
   private gpPrev: Record<number, boolean> = {};
+  /** gamepad values at the moment focus was lost; each axis or button is ignored until it changes (see dropHeldPad) */
+  private gpStale: { axes: (number | null)[]; buttons: boolean[] } | null = null;
   // touch state
   touchActive = false;
   private moveStick: Stick | null = null;
@@ -32,7 +34,7 @@ export class Input {
     });
     window.addEventListener('pointerdown', () => { this.usingPad = false; });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => { this.keys.clear(); this.releaseTouch(); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.releaseTouch(); this.dropHeldPad(); });
     window.addEventListener('gamepadconnected', () => this.onGamepadChange?.(true));
     window.addEventListener('gamepaddisconnected', () => this.onGamepadChange?.(false));
     this.setupTouch();
@@ -109,25 +111,44 @@ export class Input {
   }
 
   // ---- gamepad ---------------------------------------------------------------
+  private findPad(): Gamepad | null {
+    try { return Array.from(navigator.getGamepads?.() ?? []).find((x) => x?.connected) ?? null; } catch { return null; }
+  }
+  private zeroPad() { this.gpX = this.gpY = this.gpAx = this.gpAy = 0; this.gpFire = false; }
+  /**
+   * Focus lost (notification shade, system dialog, another window): the release of a held stick or button may
+   * go to the other window, and the pad would then report it as held. Let go of everything now, and ignore
+   * each control until its value changes. A pad that is still live resumes with the next small stick movement.
+   */
+  private dropHeldPad() {
+    const p = this.findPad();
+    this.gpStale = p ? { axes: Array.from(p.axes), buttons: p.buttons.map((b) => b.pressed) } : null;
+    this.zeroPad();
+  }
   pollGamepad() {
-    let pads: (Gamepad | null)[] = [];
-    try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { pads = []; }
-    const p = pads.find((x) => x);
-    if (!p) { this.gpX = this.gpY = this.gpAx = this.gpAy = 0; this.gpFire = false; this.gamepadActive = false; this.usingPad = false; return; }
+    const p = this.findPad();
+    if (!p) { this.zeroPad(); this.gpPrev = {}; this.gpStale = null; this.gamepadActive = false; this.usingPad = false; return; }
+    const stale = this.gpStale;
+    if (stale) {
+      stale.axes.forEach((v, i) => { if (v !== null && p.axes[i] !== v) stale.axes[i] = null; });
+      stale.buttons.forEach((v, i) => { if (v && !p.buttons[i]?.pressed) stale.buttons[i] = false; });
+    }
+    const axis = (i: number) => (stale && (stale.axes[i] ?? null) !== null ? 0 : p.axes[i] ?? 0);
+    const btn = (i: number) => !!p.buttons[i]?.pressed && !stale?.buttons[i];
     const dz = (x: number, y: number): [number, number] => (Math.hypot(x, y) < 0.2 ? [0, 0] : [x, y]);
-    const [lx, ly] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0);
-    const [rx, ry] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
-    const dpx = (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0);
-    const dpy = (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0);
+    const [lx, ly] = dz(axis(0), axis(1));
+    const [rx, ry] = dz(axis(2), axis(3));
+    const dpx = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
+    const dpy = (btn(13) ? 1 : 0) - (btn(12) ? 1 : 0);
     this.gpX = lx || dpx; this.gpY = ly || dpy;
     this.gpAx = rx; this.gpAy = ry;
     if (this.gpX || this.gpY || this.gpAx || this.gpAy) { this.stickIdle = 0; this.gamepadActive = true; this.usingPad = true; }
     // A / RT / RB fire; B bomb; LB, LT flares; X, L3 turbo; Start pause; Y camera
-    this.gpFire = !!(p.buttons[0]?.pressed || p.buttons[7]?.pressed || p.buttons[5]?.pressed);
-    if (p.buttons.some((b, i) => i < 17 && b?.pressed)) this.usingPad = true;
+    this.gpFire = btn(0) || btn(7) || btn(5);
+    if (p.buttons.some((_, i) => i < 17 && btn(i))) this.usingPad = true;
     const edges: [number, string[]][] = [[1, ['KeyB']], [2, ['KeyE']], [10, ['KeyE']], [6, ['KeyF']], [4, ['KeyF']], [9, ['KeyP', 'GamepadStart']], [3, ['KeyC']], [0, ['GamepadA']]];
     for (const [b, codes] of edges) {
-      const now = !!p.buttons[b]?.pressed;
+      const now = btn(b);
       if (now && !this.gpPrev[b]) { for (const c of codes) this.pressed.add(c); this.gamepadActive = true; this.stickIdle = 0; }
       this.gpPrev[b] = now;
     }
